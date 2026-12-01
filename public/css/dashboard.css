@@ -830,6 +830,36 @@
   color: #f87171 !important;
 }
 
+.filter-pill.filter-pill-fixed {
+  border-color: rgba(245, 158, 11, 0.25);
+  color: #fcd34d;
+}
+
+.filter-pill.filter-pill-fixed:hover {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.4);
+  color: #fde68a;
+}
+
+.filter-pill.filter-pill-fixed.active {
+  background: rgba(245, 158, 11, 0.18) !important;
+  border-color: rgba(245, 158, 11, 0.55) !important;
+  color: #fbbf24 !important;
+}
+
+.fixed-pill-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.22);
+  color: #fbbf24;
+}
+
 .filtered-metrics-pill {
   display: flex;
   align-items: center;
@@ -2404,6 +2434,634 @@ input:checked + .switch-slider:before {
   background: rgba(100, 116, 139, 0.15);
   color: #cbd5e1;
   border-color: rgba(100, 116, 139, 0.3);
+}
+
+/* ==========================================================================
+   REALISTIC CREDIT CARDS WALLET GRID (CARTÕES & FATURAS)
+   ========================================================================== */
+.credit-cards-wallet-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 20px;
+  margin-bottom: 20px;
+}
+
+.wallet-card-shell {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 18px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.wallet-card-shell:hover {
+  transform: translateY(-4px);
+  border-color: var(--border-medium);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+}
+
+.credit-card-face {
+  position: relative;
+  border-radius: 14px;
+  padding: 16px 18px;
+  min-height: 194px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 10px 24px rgba(0, 0, 0, 0.35);
+}
+
+/* Subtle metallic sheen & ambient lighting on the physical card */
+.credit-card-face::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 88% 12%, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0) 48%),
+    radial-gradient(circle at 12% 95%, rgba(0, 0, 0, 0.28) 0%, rgba(0, 0, 0, 0) 55%),
+    linear-gradient(125deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 36%, rgba(255, 255, 255, 0.06) 62%, rgba(255, 255, 255, 0) 100%);
+  pointer-events: none;
+}
+
+.credit-card-face::after {
+  content: '';
+  position: absolute;
+  width: 195px;
+  height: 195px;
+  border-radius: 50%;
+  right: -55px;
+  bottom: -75px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.08) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+/* Bank-Specific Signature Finishes */
+.credit-card-face.theme-nubank {
+  background: linear-gradient(135deg, #820ad1 0%, #5b079c 55%, #2e034d 100%);
+}
+
+.credit-card-face.theme-nubank-grazy {
+  background: linear-gradient(135deg, #a855f7 0%, #7c1bd6 54%, #450a75 100%);
+}
+
+.credit-card-face.theme-inter {
+  background: linear-gradient(135deg, #ff7a00 0%, #ea580c 52%, #9a3412 100%);
+}
+
+.credit-card-face.theme-picpay {
+  background: linear-gradient(135deg, #21c25e 0%, #0e9444 52%, #064e2b 100%);
+}
+
+.credit-card-face.theme-mercadopago {
+  background: linear-gradient(135deg, #009ee3 0%, #0066a1 48%, #071b34 100%);
+}
+
+.credit-card-face.theme-neon {
+  background: linear-gradient(135deg, #00d4ff 0%, #0099e5 48%, #0047ab 100%);
+}
+
+.credit-card-face.theme-carnes {
+  background: linear-gradient(135deg, #334155 0%, #1e293b 54%, #0b1120 100%);
+}
+
+.credit-card-top-row,
+.credit-card-mid-row,
+.credit-card-bottom-row {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.credit-card-top-row {
+  align-items: flex-start;
+}
+
+.credit-card-issuer-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.credit-card-issuer-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  color: #ffffff;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.28);
+}
+
+.credit-card-holder-tag {
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+}
+
+.credit-card-subtitle {
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.credit-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.card-glass-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(0, 0, 0, 0.26);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #ffffff;
+  cursor: pointer;
+  transition: background 0.18s ease, transform 0.15s ease, border-color 0.18s ease;
+}
+
+.card-glass-btn:hover {
+  background: rgba(0, 0, 0, 0.44);
+  border-color: rgba(255, 255, 255, 0.42);
+  transform: translateY(-1px);
+}
+
+.card-glass-btn.pay-btn {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.36);
+}
+
+.card-glass-btn.pay-btn:hover {
+  background: rgba(255, 255, 255, 0.32);
+}
+
+.credit-card-chip-group {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.credit-card-invoice-block {
+  text-align: right;
+}
+
+.credit-card-invoice-label {
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.75);
+  margin-bottom: 2px;
+}
+
+.credit-card-invoice-amount {
+  font-family: var(--font-mono);
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+}
+
+.credit-card-number-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.credit-card-number {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: rgba(255, 255, 255, 0.94);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.credit-card-dates-mini {
+  font-size: 10px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.74);
+  letter-spacing: 0.02em;
+}
+
+.credit-card-brand-logo {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-shrink: 0;
+}
+
+/* Integrated Limit & Progress Footer */
+.credit-card-footer {
+  padding: 4px 8px 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.credit-card-footer-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+}
+
+.credit-card-usage-pill {
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.credit-card-link-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-primary-light);
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.credit-card-link-btn:hover {
+  color: #93c5fd;
+  text-decoration: underline;
+}
+
+.credit-card-progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.credit-card-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.credit-card-limits-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.credit-card-limits-row strong {
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.credit-card-limits-row .limit-avail strong {
+  color: #34d399;
+}
+
+@media (max-width: 640px) {
+  .credit-cards-wallet-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   INVESTMENTS MODULE (RENDA FIXA & RENDA VARIÁVEL - INSTITUTIONAL WEALTH UI)
+   ========================================================================== */
+.inv-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.inv-kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 18px;
+}
+
+.inv-kpi-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.inv-kpi-value {
+  font-family: var(--font-mono);
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-main);
+}
+
+.inv-kpi-value.positive {
+  color: #34d399;
+}
+
+.inv-kpi-value.negative {
+  color: #f87171;
+}
+
+.inv-kpi-sub {
+  font-size: 11px;
+  color: var(--text-subtle);
+}
+
+.inv-kpi-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.inv-mini-progress-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.inv-mini-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #3b82f6, #10b981);
+  transition: width 0.35s ease;
+}
+
+.inv-strategy-card {
+  margin-bottom: 16px;
+  padding: 14px 18px;
+}
+
+.inv-strategy-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.inv-strategy-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.inv-strategy-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.inv-strategy-field label,
+.inv-field-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  margin-bottom: 3px;
+  display: block;
+}
+
+.inv-charts-grid {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: 16px;
+}
+
+.inv-donut-layout {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 12px;
+}
+
+.inv-donut-legend {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.inv-legend-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.inv-legend-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inv-legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.inv-section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.inv-filter-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.inv-class-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.inv-class-badge.fixed {
+  background: rgba(59, 130, 246, 0.14);
+  border: 1px solid rgba(59, 130, 246, 0.32);
+  color: #60a5fa;
+}
+
+.inv-class-badge.variable {
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.32);
+  color: #34d399;
+}
+
+.inv-op-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.inv-op-badge.contribution {
+  background: rgba(59, 130, 246, 0.12);
+  color: #93c5fd;
+  border: 1px solid rgba(59, 130, 246, 0.28);
+}
+
+.inv-op-badge.yield {
+  background: rgba(16, 185, 129, 0.14);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+.inv-op-badge.redemption {
+  background: rgba(248, 113, 113, 0.12);
+  color: #fca5a5;
+  border: 1px solid rgba(248, 113, 113, 0.28);
+}
+
+.inv-ticker-pill {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-main);
+  margin-right: 6px;
+}
+
+.inv-sim-inputs-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.inv-sim-results-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.inv-sim-metric {
+  background: var(--bg-card-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.inv-sim-metric.highlight {
+  background: rgba(37, 99, 235, 0.1);
+  border-color: rgba(59, 130, 246, 0.35);
+}
+
+.inv-sim-metric-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.inv-sim-metric-val {
+  font-family: var(--font-mono);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.inv-sim-metric-val.positive {
+  color: #34d399;
+}
+
+@media (max-width: 1100px) {
+  .inv-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .inv-charts-grid {
+    grid-template-columns: 1fr;
+  }
+  .inv-sim-inputs-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .inv-sim-results-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .inv-kpi-grid,
+  .inv-sim-inputs-grid,
+  .inv-sim-results-grid {
+    grid-template-columns: 1fr;
+  }
+  .inv-donut-layout {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 
 

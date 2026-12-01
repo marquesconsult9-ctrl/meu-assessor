@@ -18,7 +18,7 @@
   <!-- CSS Stylesheets -->
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/layout.css">
-  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/dashboard.css?v=3.5">
 </head>
 <body>
 
@@ -82,7 +82,7 @@
             <input type="checkbox" id="login-remember" checked />
             <span>Lembrar de mim</span>
           </label>
-          <span style="color: var(--text-subtle); cursor: pointer;" onclick="window.showToast('Contate o administrador para redefinir sua credencial.', '🔒')">Esqueceu a senha?</span>
+          <span style="color: var(--text-subtle); cursor: pointer;" onclick="window.showToast('Contate o administrador para redefinir sua credencial.')">Esqueceu a senha?</span>
         </div>
 
         <button type="submit" class="login-btn-submit" id="btn-submit-login">
@@ -97,7 +97,7 @@
       <div class="login-footer-info">
         Protegido por Criptografia End-to-End & Supabase DB
         <br>
-        <span class="login-hint-badge" id="btn-autofill-login" style="cursor: pointer; display: inline-block; margin-top: 6px;" title="Clique para preencher e entrar automaticamente">⚡ Credenciais padrão: <strong>admin</strong> / <strong>123456</strong> (Clique para preencher)</span>
+        <span class="login-hint-badge" id="btn-autofill-login" style="cursor: pointer; display: inline-block; margin-top: 6px;" title="Clique para preencher e entrar automaticamente">Credenciais padrão: <strong>admin</strong> / <strong>123456</strong> (Clique para preencher)</span>
       </div>
     </div>
   </div>
@@ -149,6 +149,12 @@
               <span>Cartões</span>
             </button>
           </li>
+          <li class="nav-item">
+            <button class="nav-link" data-tab="tab-investimentos">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+              <span>Investimentos</span>
+            </button>
+          </li>
 
         </ul>
       </div>
@@ -191,6 +197,7 @@
             </button>
             <span class="competency-label-prefix">Competência:</span>
             <select id="comp-select-month" class="competency-select" onchange="window.onCompetencySelectChange()" aria-label="Mês de Competência">
+              <option value="ALL">Ano Todo</option>
               <option value="01">Janeiro</option>
               <option value="02">Fevereiro</option>
               <option value="03">Março</option>
@@ -335,7 +342,7 @@
               <div>
                 <div style="display: flex; align-items: baseline; gap: 8px;">
                   <div class="balance-hero-value" id="dash-metric-balance" data-val="0.00">R$ 0,00</div>
-                  <button type="button" class="btn-action-text" style="font-size: 11px; padding: 2px 6px; width: auto; color: var(--color-primary-light); cursor: pointer;" onclick="window.openBalanceModal()" title="Definir saldo em conta manualmente">✏️ Ajustar</button>
+                  <button type="button" class="btn-action-text" style="font-size: 11px; padding: 2px 6px; width: auto; color: var(--color-primary-light); cursor: pointer;" onclick="window.openBalanceModal()" title="Definir saldo em conta manualmente">Ajustar</button>
                 </div>
                 <div class="balance-hero-sub">Saldo disponível para liquidação imediata</div>
               </div>
@@ -345,7 +352,7 @@
           <!-- Dashboard Active Filter Indicator -->
           <div id="dash-active-filter-banner" class="dash-active-filter-banner" style="display: none;">
             <div class="active-filter-info">
-              <span>👤 Visão filtrada por: <strong id="dash-filter-resp-name">Marcos</strong></span>
+              <span>Visão filtrada por: <strong id="dash-filter-resp-name">Marcos</strong></span>
               <span class="active-filter-stats" id="dash-filter-stats">• Total no mês: R$ 0,00</span>
             </div>
             <button type="button" class="btn-clear-filter" onclick="window.clearResponsibleFilter()">✕ Ver Todos</button>
@@ -507,7 +514,7 @@
             </div>
             <div style="display: flex; gap: 8px;">
               <button class="btn-primary-pill" style="background: var(--bg-card-secondary); color: var(--text-main); border: 1px solid var(--border-medium); font-size: 11px;" onclick="window.openBalanceModal()">
-                💰 Ajustar Saldo em Conta
+                Ajustar Saldo em Conta
               </button>
             </div>
           </div>
@@ -524,11 +531,13 @@
                 <button class="filter-pill filter-pill-expense" data-filter="saidas" title="Apenas despesas / saídas financeiras">
                   <span style="color: #f87171; font-weight: 700; margin-right: 3px;">-</span> Saídas
                 </button>
+                <button class="filter-pill filter-pill-fixed" data-filter="contas_fixas" title="Filtrar apenas contas fixas e recorrentes">
+                  Contas Fixas <span id="tx-fixed-count-badge" class="fixed-pill-count" style="display: none;">0</span>
+                </button>
                 <button class="filter-pill" data-filter="pagos">Liquidados</button>
                 <button class="filter-pill" data-filter="agendados">Agendados</button>
                 <button class="filter-pill" data-filter="atrasados">Atrasados</button>
                 <button class="filter-pill" data-filter="faturas">Faturas Cartão</button>
-                <button class="filter-pill" data-filter="contas_fixas" title="Apenas contas fixas e compromissos recorrentes">📌 Contas Fixas</button>
                 <button class="filter-pill" data-filter="mes">Mês Vigente</button>
               </div>
 
@@ -541,16 +550,14 @@
               
               <!-- Filter by Card -->
               <div class="filter-control-wrap" title="Filtrar por Cartão de Crédito">
-                <span class="filter-control-icon">💳</span>
                 <select class="filter-select-pill" id="tx-filter-card">
                   <option value="all">Todos os Cartões</option>
-                  <option value="no_card">🏦 Sem Cartão (Conta / Pix)</option>
+                  <option value="no_card">Sem Cartão (Conta / Pix)</option>
                 </select>
               </div>
 
               <!-- Filter by Category -->
               <div class="filter-control-wrap" title="Filtrar por Categoria">
-                <span class="filter-control-icon">🏷️</span>
                 <select class="filter-select-pill" id="tx-filter-category">
                   <option value="all">Todas as Categorias</option>
                 </select>
@@ -558,7 +565,6 @@
 
               <!-- Filter by Period Range -->
               <div class="filter-control-wrap" title="Filtrar por Intervalo de Período">
-                <span class="filter-control-icon">🗓️</span>
                 <select class="filter-select-pill" id="tx-filter-period-preset">
                   <option value="all">Todo o Período</option>
                   <option value="current_month">Mês Vigente</option>
@@ -572,42 +578,6 @@
                   <input type="date" class="search-box-input" id="tx-filter-date-start" style="width: 125px; padding: 2px 6px;" title="Data Inicial" />
                   <span style="font-size: 11px; color: var(--text-muted);">até</span>
                   <input type="date" class="search-box-input" id="tx-filter-date-end" style="width: 125px; padding: 2px 6px;" title="Data Final" />
-                </div>
-              </div>
-
-              <!-- Multiselect filter by responsible -->
-              <div class="resp-multiselect-wrapper" id="tx-resp-wrapper">
-                <button type="button" class="resp-multiselect-trigger" id="tx-resp-trigger" onclick="window.toggleRespDropdown('tx')" title="Filtrar por Responsável(is)">
-                  <svg class="resp-trigger-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-                    <circle cx="9" cy="7" r="4"></circle>
-                    <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-                    <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-                  </svg>
-                  <span class="resp-trigger-label" id="tx-resp-label">Todos os Responsáveis</span>
-                  <span class="resp-count-badge" id="tx-resp-badge" style="display: none;">0</span>
-                  <span class="resp-trigger-clear-btn" id="tx-resp-clear-btn" style="display: none;" onclick="event.stopPropagation(); window.clearResponsibleFilter()" title="Limpar filtro">✕</span>
-                  <svg class="resp-chevron-icon" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <polyline points="6 9 12 15 18 9"></polyline>
-                  </svg>
-                </button>
-                <div class="resp-dropdown-menu" id="tx-resp-dropdown">
-                  <div class="resp-dropdown-header">
-                    <div class="resp-dropdown-quick-actions">
-                      <button type="button" class="btn-resp-quick" onclick="window.selectAllResponsibles()">Selecionar Todos</button>
-                      <button type="button" class="btn-resp-quick secondary" onclick="window.clearResponsibleFilter()">Limpar</button>
-                    </div>
-                    <div class="resp-search-container">
-                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <circle cx="11" cy="11" r="8"></circle>
-                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                      </svg>
-                      <input type="text" class="resp-search-input" placeholder="Buscar responsável..." oninput="window.filterRespList(this.value, 'tx')" />
-                    </div>
-                  </div>
-                  <div class="resp-options-container" id="tx-resp-options-list">
-                    <!-- Dynamic options generated by JS -->
-                  </div>
                 </div>
               </div>
 
@@ -765,15 +735,14 @@
               <p style="font-size: 11px; color: var(--text-muted);">Gestão de cartões de crédito, limites disponíveis e projeção de faturas parceladas</p>
             </div>
             <button class="btn-primary-pill" onclick="window.openNewCardModal()" style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer;">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               <span>+ Adicionar Cartão</span>
             </button>
           </div>
 
           <!-- Cards Grid & Predictive Projection -->
-          <h3 style="font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--text-muted); margin-bottom: 10px;">Cartões Ativos & Limites</h3>
-          <div class="top-summary-grid" id="open-finance-cards-grid" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));">
-            <!-- Dynamic cards -->
+          <h3 style="font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--text-muted); margin-bottom: 12px;">Cartões Ativos & Limites</h3>
+          <div class="credit-cards-wallet-grid" id="open-finance-cards-grid">
+            <!-- Dynamic realistic credit cards -->
           </div>
 
           <!-- Faturas Projection Hero -->
@@ -792,6 +761,244 @@
             </div>
           </div>
 
+        </div>
+
+        <!-- ===============================================================
+             TAB 4.5: INVESTIMENTOS (RENDA FIXA & RENDA VARIÁVEL)
+             =============================================================== -->
+        <div class="tab-content-pane" id="tab-investimentos">
+          <div class="tx-top-actions" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+            <div>
+              <h2 style="font-size: 16px; font-weight: 700; letter-spacing: -0.01em;">Carteira de Investimentos</h2>
+              <p style="font-size: 11px; color: var(--text-muted);">Gestão mensal de aportes em Renda Fixa e Renda Variável, alocação patrimonial e projeção composta</p>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" class="btn-primary-pill" onclick="window.openInvestmentAssetModal()" style="background: var(--bg-card-secondary); color: var(--text-main); border: 1px solid var(--border-medium); cursor: pointer;">
+                + Novo Ativo
+              </button>
+              <button type="button" class="btn-primary-pill" onclick="window.openInvestmentContributionModal()" style="cursor: pointer;">
+                + Registrar Aporte Mensal
+              </button>
+            </div>
+          </div>
+
+          <!-- Top 4 Wealth KPI Cards -->
+          <div class="inv-kpi-grid">
+            <div class="mi-card inv-kpi-card">
+              <div class="inv-kpi-label">Patrimônio Investido</div>
+              <div class="inv-kpi-value" id="inv-kpi-total">R$ 0,00</div>
+              <div class="inv-kpi-sub" id="inv-kpi-total-sub">RF: R$ 0,00 • RV: R$ 0,00</div>
+            </div>
+            <div class="mi-card inv-kpi-card">
+              <div class="inv-kpi-label">Resultado / Rentabilidade</div>
+              <div class="inv-kpi-value" id="inv-kpi-profit">R$ 0,00</div>
+              <div class="inv-kpi-sub" id="inv-kpi-profit-sub">Aportado: R$ 0,00 (0,00%)</div>
+            </div>
+            <div class="mi-card inv-kpi-card">
+              <div class="inv-kpi-label" id="inv-kpi-period-label">Aportes no Período</div>
+              <div class="inv-kpi-value" id="inv-kpi-period-total">R$ 0,00</div>
+              <div class="inv-kpi-progress-wrap">
+                <div class="inv-mini-progress-track">
+                  <div class="inv-mini-progress-fill" id="inv-kpi-goal-bar" style="width: 0%;"></div>
+                </div>
+                <span class="inv-kpi-sub" id="inv-kpi-goal-sub">Meta mensal: R$ 1.500,00</span>
+              </div>
+            </div>
+            <div class="mi-card inv-kpi-card">
+              <div class="inv-kpi-label">Alocação Atual (RF / RV)</div>
+              <div class="inv-kpi-value" id="inv-kpi-alloc">0% / 0%</div>
+              <div class="inv-kpi-sub" id="inv-kpi-rebalance-hint">Alvo: 60% RF / 40% RV</div>
+            </div>
+          </div>
+
+          <!-- Plano de Aporte Mensal & Meta de Alocação -->
+          <div class="mi-card inv-strategy-card">
+            <div class="inv-strategy-header">
+              <div>
+                <div class="chart-card-title">Estratégia de Aporte Mensal</div>
+                <p style="font-size: 11px; color: var(--text-muted); margin-top: 2px;" id="inv-strategy-recommendation">
+                  Configure sua meta mensal e o percentual alvo entre Renda Fixa e Renda Variável.
+                </p>
+              </div>
+              <form id="form-inv-strategy" class="inv-strategy-form">
+                <div class="inv-strategy-field">
+                  <label>Meta Mensal (R$)</label>
+                  <input type="number" step="50" min="0" class="form-input-pill" id="inv-cfg-monthly-goal" value="1500" style="width: 120px;" />
+                </div>
+                <div class="inv-strategy-field">
+                  <label>Alvo Renda Fixa (%)</label>
+                  <input type="number" min="0" max="100" class="form-input-pill" id="inv-cfg-fixed-pct" value="60" style="width: 82px;" />
+                </div>
+                <div class="inv-strategy-field">
+                  <label>Alvo Renda Variável (%)</label>
+                  <input type="number" min="0" max="100" class="form-input-pill" id="inv-cfg-var-pct" value="40" style="width: 82px;" readonly />
+                </div>
+                <button type="submit" class="btn-primary-pill" style="padding: 7px 14px; font-size: 11px; height: 32px; align-self: flex-end;">Salvar Meta</button>
+              </form>
+            </div>
+          </div>
+
+          <!-- Analytics Charts Row -->
+          <div class="inv-charts-grid">
+            <div class="mi-card">
+              <div class="chart-card-header">
+                <div>
+                  <span class="chart-card-title">Aportes Mensais por Classe</span>
+                  <p style="font-size: 11px; color: var(--text-muted); margin-top: 2px;" id="inv-bars-subtitle">Distribuição dos aportes mensais ao longo do ano</p>
+                </div>
+                <div style="display: flex; align-items: center; gap: 12px; font-size: 10px; color: var(--text-muted);">
+                  <span style="display: inline-flex; align-items: center; gap: 5px;"><span style="width: 8px; height: 8px; border-radius: 2px; background: #3b82f6;"></span>Renda Fixa</span>
+                  <span style="display: inline-flex; align-items: center; gap: 5px;"><span style="width: 8px; height: 8px; border-radius: 2px; background: #10b981;"></span>Renda Variável</span>
+                </div>
+              </div>
+              <div id="inv-monthly-bars-svg" style="height: 190px; width: 100%; margin-top: 8px;"></div>
+            </div>
+
+            <div class="mi-card">
+              <div class="chart-card-header">
+                <span class="chart-card-title">Composição da Carteira</span>
+                <div class="pills-group" id="inv-donut-mode-group">
+                  <button type="button" class="filter-pill active" data-inv-donut="class">Por Classe</button>
+                  <button type="button" class="filter-pill" data-inv-donut="subtype">Por Tipo</button>
+                </div>
+              </div>
+              <div class="inv-donut-layout">
+                <div id="inv-donut-svg-box" style="width: 150px; height: 150px; flex-shrink: 0;"></div>
+                <div id="inv-donut-legend" class="inv-donut-legend"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Carteira de Ativos -->
+          <div class="mi-card" style="margin-top: 16px;">
+            <div class="inv-section-header">
+              <div>
+                <h3 class="chart-card-title">Ativos em Carteira</h3>
+                <p style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">Posições consolidadas em Renda Fixa e Renda Variável</p>
+              </div>
+              <div class="inv-filter-controls">
+                <div class="pills-group" id="inv-class-filter-group">
+                  <button type="button" class="filter-pill active" data-inv-class="ALL">Todos</button>
+                  <button type="button" class="filter-pill" data-inv-class="FIXED">Renda Fixa</button>
+                  <button type="button" class="filter-pill" data-inv-class="VARIABLE">Renda Variável</button>
+                </div>
+                <input type="text" class="search-box-input" id="inv-search-input" placeholder="Buscar ativo, ticker ou corretora..." style="min-width: 210px;" />
+              </div>
+            </div>
+
+            <div style="overflow-x: auto; margin-top: 12px;">
+              <table class="tx-full-table inv-table">
+                <thead>
+                  <tr>
+                    <th>Ativo / Instituição</th>
+                    <th>Classe & Condições</th>
+                    <th>Posição</th>
+                    <th style="text-align: right;">Aportado</th>
+                    <th style="text-align: right;">Valor Atual</th>
+                    <th style="text-align: right;">Resultado</th>
+                    <th style="text-align: right;">Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="inv-assets-table-body">
+                  <!-- Dynamic assets -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Histórico de Aportes Mensais & Proventos -->
+          <div class="mi-card" style="margin-top: 16px;">
+            <div class="inv-section-header">
+              <div>
+                <h3 class="chart-card-title">Histórico de Aportes, Rendimentos & Resgates</h3>
+                <p style="font-size: 11px; color: var(--text-muted); margin-top: 2px;" id="inv-history-subtitle">Movimentações registradas na competência selecionada</p>
+              </div>
+              <div class="pills-group" id="inv-op-filter-group">
+                <button type="button" class="filter-pill active" data-inv-op="ALL">Todos</button>
+                <button type="button" class="filter-pill" data-inv-op="CONTRIBUTION">Aportes</button>
+                <button type="button" class="filter-pill" data-inv-op="YIELD">Rendimentos</button>
+                <button type="button" class="filter-pill" data-inv-op="REDEMPTION">Resgates</button>
+              </div>
+            </div>
+
+            <div style="overflow-x: auto; margin-top: 12px;">
+              <table class="tx-full-table inv-table">
+                <thead>
+                  <tr>
+                    <th>Data</th>
+                    <th>Ativo</th>
+                    <th>Classe</th>
+                    <th>Operação</th>
+                    <th>Detalhes</th>
+                    <th style="text-align: right;">Valor</th>
+                    <th style="text-align: right;">Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="inv-contributions-table-body">
+                  <!-- Dynamic contributions -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Simulador de Juros Compostos & Renda Passiva -->
+          <div class="mi-card" style="margin-top: 16px;">
+            <div class="chart-card-header" style="margin-bottom: 12px;">
+              <div>
+                <span class="chart-card-title">Simulador de Evolução Patrimonial (Renda Fixa + Variável)</span>
+                <p style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">Projete o crescimento mensal composto combinando aportes em Renda Fixa e Renda Variável</p>
+              </div>
+              <button type="button" class="filter-pill" onclick="window.syncSimulatorFromPortfolio()" style="border: 1px solid var(--border-medium);">Sincronizar com minha carteira</button>
+            </div>
+
+            <div class="inv-sim-inputs-grid">
+              <div>
+                <label class="inv-field-label">Patrimônio Inicial (R$)</label>
+                <input type="number" step="100" min="0" class="form-input-pill" id="inv-sim-initial" value="0" />
+              </div>
+              <div>
+                <label class="inv-field-label">Aporte Mensal RF (R$)</label>
+                <input type="number" step="50" min="0" class="form-input-pill" id="inv-sim-rf-monthly" value="900" />
+              </div>
+              <div>
+                <label class="inv-field-label">Taxa Renda Fixa (% a.a.)</label>
+                <input type="number" step="0.25" min="0" max="50" class="form-input-pill" id="inv-sim-rf-rate" value="11.5" />
+              </div>
+              <div>
+                <label class="inv-field-label">Aporte Mensal RV (R$)</label>
+                <input type="number" step="50" min="0" class="form-input-pill" id="inv-sim-rv-monthly" value="600" />
+              </div>
+              <div>
+                <label class="inv-field-label">Retorno Est. RV (% a.a.)</label>
+                <input type="number" step="0.25" min="0" max="60" class="form-input-pill" id="inv-sim-rv-rate" value="14.0" />
+              </div>
+              <div>
+                <label class="inv-field-label">Prazo (Anos)</label>
+                <input type="number" min="1" max="40" class="form-input-pill" id="inv-sim-years" value="10" />
+              </div>
+            </div>
+
+            <div class="inv-sim-results-grid">
+              <div class="inv-sim-metric">
+                <span class="inv-sim-metric-label">Total Aportado</span>
+                <strong class="inv-sim-metric-val" id="inv-sim-out-invested">R$ 0,00</strong>
+              </div>
+              <div class="inv-sim-metric">
+                <span class="inv-sim-metric-label">Juros Compostos</span>
+                <strong class="inv-sim-metric-val positive" id="inv-sim-out-interest">R$ 0,00</strong>
+              </div>
+              <div class="inv-sim-metric highlight">
+                <span class="inv-sim-metric-label">Patrimônio Projetado</span>
+                <strong class="inv-sim-metric-val" id="inv-sim-out-final">R$ 0,00</strong>
+              </div>
+              <div class="inv-sim-metric">
+                <span class="inv-sim-metric-label">Renda Passiva Est. / Mês</span>
+                <strong class="inv-sim-metric-val positive" id="inv-sim-out-passive">R$ 0,00</strong>
+              </div>
+            </div>
+
+            <div id="inv-sim-chart-svg" style="height: 185px; width: 100%; margin-top: 12px;"></div>
+          </div>
         </div>
 
         <!-- ===============================================================
@@ -1117,6 +1324,10 @@
             <input type="checkbox" id="tx-modal-is-paid" checked />
             <span id="tx-modal-is-paid-label">Liquidado</span>
           </label>
+          <label class="form-checkbox-item" id="tx-modal-fixed-toggle-wrap">
+            <input type="checkbox" id="tx-modal-is-fixed" />
+            <span>Conta Fixa</span>
+          </label>
           <label class="form-checkbox-item" id="tx-modal-installment-toggle-wrap">
             <input type="checkbox" id="tx-modal-is-installment" />
             <span>Parcelado</span>
@@ -1127,6 +1338,24 @@
           </label>
         </div>
 
+        <!-- Bloco dinâmico de Conta Fixa (exibido quando categoria 'Conta Fixa' ou checkbox 'Conta Fixa' está ativo) -->
+        <div id="tx-fixed-details" style="display: none; background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 8px; padding: 10px; margin-top: 8px;">
+          <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 8px;">
+            <div style="flex: 1;">
+              <label style="font-size: 10px; font-weight: 600; text-transform: uppercase; color: #fbbf24; margin-bottom: 3px; display: block;">Repetir por quantos meses?</label>
+              <input type="number" min="1" max="120" value="12" class="form-input-pill" id="tx-modal-fixed-months" placeholder="Padrão: 12" />
+            </div>
+            <div style="display: flex; gap: 4px; padding-bottom: 2px;">
+              <button type="button" class="filter-pill" style="padding: 4px 8px; font-size: 10px; border: 1px solid rgba(245, 158, 11, 0.35); color: #fbbf24;" onclick="window.setFixedMonthsPreset(6)">6m</button>
+              <button type="button" class="filter-pill" style="padding: 4px 8px; font-size: 10px; border: 1px solid rgba(245, 158, 11, 0.35); color: #fbbf24;" onclick="window.setFixedMonthsPreset(12)">12m</button>
+              <button type="button" class="filter-pill" style="padding: 4px 8px; font-size: 10px; border: 1px solid rgba(245, 158, 11, 0.35); color: #fbbf24;" onclick="window.setFixedMonthsPreset(24)">24m</button>
+            </div>
+          </div>
+          <div style="margin-top: 6px; font-size: 11px; color: #fcd34d; font-weight: 500;" id="tx-fixed-calc-preview">
+            Serão lançados 12 meses consecutivos
+          </div>
+        </div>
+
         <!-- Bloco dinâmico de Parcelas (exibido quando 'Parcelado' está marcado) -->
         <div id="tx-installment-details" style="display: none; background: rgba(37, 99, 235, 0.08); border: 1px solid rgba(37, 99, 235, 0.25); border-radius: 8px; padding: 10px; margin-top: 8px;">
           <div>
@@ -1134,7 +1363,7 @@
             <input type="number" min="2" max="72" value="2" class="form-input-pill" id="tx-modal-installments-count" placeholder="Ex: 10" />
           </div>
           <div style="margin-top: 6px; font-size: 11px; color: var(--color-primary-light); font-weight: 500;" id="tx-installment-calc-preview">
-            💡 Simulação: 2x de R$ 0,00
+            Simulação: 2x de R$ 0,00
           </div>
         </div>
 
@@ -1242,6 +1471,98 @@
 
         <div style="display: flex; gap: 8px; margin-top: 10px;">
           <button type="button" class="filter-pill" style="flex: 1;" onclick="closeModal('modal-editar-lancamento')">Cancelar</button>
+          <button type="submit" class="btn-submit-action" style="flex: 2; margin-top: 0;">Salvar Alterações</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       MODAL: EDITAR PARCELAMENTO (PARCELA PREVISTA)
+       =================================================================== -->
+  <div class="modal-overlay" id="modal-editar-parcelamento">
+    <div class="modal-container" style="max-width: 440px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px 20px 8px 20px;">
+        <h3 style="font-size: 14px; font-weight: 600;">Editar Parcelamento</h3>
+        <button type="button" class="btn-action-text" onclick="closeModal('modal-editar-parcelamento')" style="width: auto; padding: 0; font-size: 15px; color: var(--text-muted);">✕</button>
+      </div>
+
+      <form id="form-editar-parcelamento" class="modal-body-form">
+        <input type="hidden" id="edit-inst-id" />
+
+        <div style="font-size: 11px; color: #93c5fd; background: rgba(37, 99, 235, 0.12); border: 1px solid rgba(37, 99, 235, 0.28); border-radius: 8px; padding: 8px 10px; margin-bottom: 6px;">
+          As alterações aplicadas aqui atualizam <strong>todas as parcelas</strong> deste parcelamento.
+        </div>
+
+        <div>
+          <label style="font-size: 10px; font-weight: 600; text-transform: uppercase; color: var(--text-muted); margin-bottom: 3px; display: block;">Descrição</label>
+          <input type="text" class="form-input-pill" id="edit-inst-desc" placeholder="Ex: Mercado Livre, Projetor" required />
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 8px;">
+          <div>
+            <label style="font-size: 10px; font-weight: 600; text-transform: uppercase; color: var(--text-muted); margin-bottom: 3px; display: block;">Valor da Parcela (R$)</label>
+            <input type="number" step="0.01" min="0.01" class="form-input-pill" id="edit-inst-amount" placeholder="0,00" required />
+          </div>
+          <div>
+            <label style="font-size: 10px; font-weight: 600; text-transform: uppercase; color: var(--text-muted); margin-bottom: 3px; display: block;">Total de Parcelas</label>
+            <input type="number" min="1" max="120" class="form-input-pill" id="edit-inst-total-count" placeholder="Ex: 10" required />
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+          <div>
+            <label style="font-size: 10px; font-weight: 600; text-transform: uppercase; color: var(--text-muted); margin-bottom: 3px; display: block;">Mês de Início</label>
+            <input type="month" class="form-input-pill" id="edit-inst-start-month" required />
+          </div>
+          <div>
+            <label style="font-size: 10px; font-weight: 600; text-transform: uppercase; color: var(--text-muted); margin-bottom: 3px; display: block;">Responsável</label>
+            <select class="form-input-pill" id="edit-inst-responsible">
+              <option value="Marcos">Marcos</option>
+              <option value="Grazy">Grazy</option>
+              <option value="Grazy/Marcos">Grazy/Marcos</option>
+              <option value="Mãe">Mãe</option>
+              <option value="Wagner">Wagner</option>
+              <option value="BambuBoys">BambuBoys</option>
+              <option value="Guilherme">Guilherme</option>
+              <option value="Nininha">Nininha</option>
+              <option value="Sogra">Sogra</option>
+              <option value="Junior">Junior</option>
+              <option value="Nelson">Nelson</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+          <div>
+            <label style="font-size: 10px; font-weight: 600; text-transform: uppercase; color: var(--color-primary-light); margin-bottom: 3px; display: block;">Cartão de Crédito</label>
+            <select class="form-input-pill" id="edit-inst-card" required>
+              <option value="">Selecione o cartão...</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size: 10px; font-weight: 600; text-transform: uppercase; color: var(--text-muted); margin-bottom: 3px; display: block;">Categoria</label>
+            <select class="form-input-pill" id="edit-inst-category">
+              <option value="Compras Parceladas">Compras Parceladas</option>
+              <option value="Cartão de Crédito">Cartão de Crédito</option>
+              <option value="Operacional">Operacional</option>
+              <option value="Mercado">Mercado</option>
+              <option value="Conta Fixa">Conta Fixa</option>
+              <option value="Moradia/Investimento">Moradia/Investimento</option>
+              <option value="Logística">Logística & Transporte</option>
+              <option value="Infraestrutura">Infraestrutura</option>
+              <option value="Geral">Geral</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="edit-inst-preview" style="font-size: 11px; color: var(--color-primary-light); background: rgba(37, 99, 235, 0.08); border: 1px solid rgba(37, 99, 235, 0.22); border-radius: 8px; padding: 8px 10px; font-weight: 500;">
+          Calculando projeção...
+        </div>
+
+        <div style="display: flex; gap: 8px; margin-top: 10px;">
+          <button type="button" class="btn-action-text" style="color: #f87171; border: 1px solid rgba(248, 113, 113, 0.3); padding: 8px 12px; border-radius: 8px; width: auto;" onclick="window.deleteInstallmentFromModal()">Excluir</button>
+          <button type="button" class="filter-pill" style="flex: 1;" onclick="closeModal('modal-editar-parcelamento')">Cancelar</button>
           <button type="submit" class="btn-submit-action" style="flex: 2; margin-top: 0;">Salvar Alterações</button>
         </div>
       </form>
@@ -1465,6 +1786,208 @@
     </div>
   </div>
 
+  <!-- ===================================================================
+       MODAL: NOVO / EDITAR ATIVO DE INVESTIMENTO
+       =================================================================== -->
+  <div class="modal-overlay" id="modal-investimento-ativo">
+    <div class="modal-container" style="max-width: 480px;">
+      <div style="padding: 16px 20px 8px 20px; display: flex; justify-content: space-between; align-items: center;">
+        <h3 style="font-size: 14px; font-weight: 600;" id="inv-asset-modal-title">Novo Ativo de Investimento</h3>
+        <button type="button" class="btn-action-text" onclick="closeModal('modal-investimento-ativo')" style="width: auto; padding: 0; font-size: 15px; color: var(--text-muted);">✕</button>
+      </div>
+
+      <form id="form-inv-asset" class="modal-body-form">
+        <input type="hidden" id="inv-asset-id" />
+
+        <div class="modal-type-tabs" style="margin-bottom: 6px;">
+          <button type="button" class="modal-tab-pill active" data-inv-modal-class="FIXED" onclick="window.setInvestmentModalClass('FIXED')">Renda Fixa</button>
+          <button type="button" class="modal-tab-pill" data-inv-modal-class="VARIABLE" onclick="window.setInvestmentModalClass('VARIABLE')">Renda Variável</button>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 8px;">
+          <div>
+            <label class="inv-field-label">Nome do Ativo</label>
+            <input type="text" class="form-input-pill" id="inv-asset-name" placeholder="Ex: Tesouro Selic 2029, Itaúsa, Maxi Renda" required />
+          </div>
+          <div>
+            <label class="inv-field-label">Ticker / Código</label>
+            <input type="text" class="form-input-pill" id="inv-asset-ticker" placeholder="Ex: MXRF11, ITUB4" style="text-transform: uppercase;" />
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+          <div>
+            <label class="inv-field-label">Subtipo</label>
+            <select class="form-input-pill" id="inv-asset-subtype"></select>
+          </div>
+          <div>
+            <label class="inv-field-label">Corretora / Banco</label>
+            <input type="text" class="form-input-pill" id="inv-asset-institution" placeholder="Ex: NuInvest, XP, Inter, BTG" />
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+          <div>
+            <label class="inv-field-label">Responsável</label>
+            <select class="form-input-pill" id="inv-asset-responsible">
+              <option value="Marcos">Marcos</option>
+              <option value="Grazy">Grazy</option>
+              <option value="Grazy/Marcos">Grazy/Marcos</option>
+            </select>
+          </div>
+          <div id="inv-asset-date-wrap">
+            <label class="inv-field-label">Data do Aporte Inicial</label>
+            <input type="date" class="form-input-pill" id="inv-asset-date" />
+          </div>
+        </div>
+
+        <!-- Campos Renda Fixa -->
+        <div id="inv-fixed-fields" style="display: flex; flex-direction: column; gap: 8px;">
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;">
+            <div>
+              <label class="inv-field-label">Taxa / Indexador</label>
+              <input type="text" class="form-input-pill" id="inv-asset-indexer" placeholder="Ex: 110% CDI, IPCA+6%" />
+            </div>
+            <div>
+              <label class="inv-field-label">Liquidez</label>
+              <select class="form-input-pill" id="inv-asset-liquidity">
+                <option value="Diária">Diária</option>
+                <option value="D+1">D+1</option>
+                <option value="No Vencimento">No Vencimento</option>
+                <option value="30 dias">30 dias</option>
+                <option value="90 dias">90 dias</option>
+              </select>
+            </div>
+            <div>
+              <label class="inv-field-label">Vencimento</label>
+              <input type="date" class="form-input-pill" id="inv-asset-maturity" />
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+            <div>
+              <label class="inv-field-label">Valor Aportado (R$)</label>
+              <input type="number" step="0.01" min="0" class="form-input-pill" id="inv-asset-invested" placeholder="0,00" />
+            </div>
+            <div>
+              <label class="inv-field-label">Valor Atual / Saldo (R$)</label>
+              <input type="number" step="0.01" min="0" class="form-input-pill" id="inv-asset-current" placeholder="Igual ao aportado" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Campos Renda Variável -->
+        <div id="inv-variable-fields" style="display: none; flex-direction: column; gap: 8px;">
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;">
+            <div>
+              <label class="inv-field-label">Quantidade</label>
+              <input type="number" step="0.0001" min="0" class="form-input-pill" id="inv-asset-qty" placeholder="Ex: 100" />
+            </div>
+            <div>
+              <label class="inv-field-label">Preço Médio (R$)</label>
+              <input type="number" step="0.01" min="0" class="form-input-pill" id="inv-asset-avg-price" placeholder="0,00" />
+            </div>
+            <div>
+              <label class="inv-field-label">Cotação Atual (R$)</label>
+              <input type="number" step="0.01" min="0" class="form-input-pill" id="inv-asset-cur-price" placeholder="0,00" />
+            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1.5fr; gap: 8px; align-items: end;">
+            <div>
+              <label class="inv-field-label">DY Anual Est. (%)</label>
+              <input type="number" step="0.1" min="0" class="form-input-pill" id="inv-asset-dy" placeholder="Ex: 9.5" />
+            </div>
+            <div id="inv-var-calc-preview" style="font-size: 11px; color: var(--color-primary-light); background: rgba(37, 99, 235, 0.08); border: 1px solid rgba(37, 99, 235, 0.24); border-radius: 8px; padding: 7px 10px;">
+              Total: R$ 0,00
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="inv-field-label">Observações</label>
+          <input type="text" class="form-input-pill" id="inv-asset-notes" placeholder="Opcional: estratégia, reserva, proventos..." />
+        </div>
+
+        <label class="form-checkbox-item" id="inv-record-initial-wrap" style="margin-top: 2px;">
+          <input type="checkbox" id="inv-asset-record-initial" checked />
+          <span>Registrar valor inicial no histórico de aportes mensais</span>
+        </label>
+
+        <div style="display: flex; gap: 8px; margin-top: 10px;">
+          <button type="button" class="filter-pill" style="flex: 1;" onclick="closeModal('modal-investimento-ativo')">Cancelar</button>
+          <button type="submit" class="btn-submit-action" style="flex: 2; margin-top: 0;">Salvar Ativo</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       MODAL: REGISTRAR APORTE MENSAL / RENDIMENTO / RESGATE
+       =================================================================== -->
+  <div class="modal-overlay" id="modal-investimento-aporte">
+    <div class="modal-container" style="max-width: 440px;">
+      <div style="padding: 16px 20px 8px 20px; display: flex; justify-content: space-between; align-items: center;">
+        <h3 style="font-size: 14px; font-weight: 600;">Registrar Aporte / Movimentação</h3>
+        <button type="button" class="btn-action-text" onclick="closeModal('modal-investimento-aporte')" style="width: auto; padding: 0; font-size: 15px; color: var(--text-muted);">✕</button>
+      </div>
+
+      <form id="form-inv-contribution" class="modal-body-form">
+        <div>
+          <label class="inv-field-label">Ativo da Carteira</label>
+          <select class="form-input-pill" id="inv-contrib-asset" required>
+            <option value="">Selecione o ativo...</option>
+          </select>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+          <div>
+            <label class="inv-field-label">Tipo de Operação</label>
+            <select class="form-input-pill" id="inv-contrib-type">
+              <option value="CONTRIBUTION">Aporte Mensal</option>
+              <option value="YIELD">Rendimento / Dividendo</option>
+              <option value="REDEMPTION">Resgate / Venda</option>
+            </select>
+          </div>
+          <div>
+            <label class="inv-field-label">Data</label>
+            <input type="date" class="form-input-pill" id="inv-contrib-date" required />
+          </div>
+        </div>
+
+        <div id="inv-contrib-var-row" style="display: none; grid-template-columns: 1fr 1fr; gap: 8px;">
+          <div>
+            <label class="inv-field-label">Quantidade (Cotas/Ações)</label>
+            <input type="number" step="0.0001" min="0" class="form-input-pill" id="inv-contrib-qty" placeholder="Ex: 10" />
+          </div>
+          <div>
+            <label class="inv-field-label">Preço Unitário (R$)</label>
+            <input type="number" step="0.01" min="0" class="form-input-pill" id="inv-contrib-unit-price" placeholder="0,00" />
+          </div>
+        </div>
+
+        <div>
+          <label class="inv-field-label">Valor Total da Operação (R$)</label>
+          <input type="number" step="0.01" min="0.01" class="form-input-pill" id="inv-contrib-amount" placeholder="0,00" required />
+        </div>
+
+        <div>
+          <label class="inv-field-label">Observação</label>
+          <input type="text" class="form-input-pill" id="inv-contrib-notes" placeholder="Ex: Aporte mensal de Dezembro" />
+        </div>
+
+        <label class="form-checkbox-item" style="margin-top: 2px;">
+          <input type="checkbox" id="inv-contrib-sync-balance" />
+          <span>Atualizar Saldo em Conta automaticamente</span>
+        </label>
+
+        <div style="display: flex; gap: 8px; margin-top: 10px;">
+          <button type="button" class="filter-pill" style="flex: 1;" onclick="closeModal('modal-investimento-aporte')">Cancelar</button>
+          <button type="submit" class="btn-submit-action" style="flex: 2; margin-top: 0;">Confirmar Movimentação</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- FLOATING CHART TOOLTIP -->
   <div id="chart-floating-tooltip" class="chart-floating-tooltip"></div>
 
@@ -1472,6 +1995,6 @@
   <div id="toast-container" style="position: fixed; bottom: 20px; left: 20px; display: flex; flex-direction: column; gap: 6px; z-index: 9999;"></div>
 
   <!-- SCRIPT -->
-  <script src="js/dashboard.js?v=2.9"></script>
+  <script src="js/dashboard.js?v=3.5"></script>
 </body>
 </html>

@@ -36,19 +36,63 @@ function addMonthsToYearMonth(yearMonthStr, monthsToAdd) {
   return `${newY}-${String(newM).padStart(2, '0')}`;
 }
 
+function addMonthsToDateStr(dateStr, monthsToAdd) {
+  const base = String(dateStr || '').slice(0, 10);
+  const match = base.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return dateStr;
+  const targetYM = addMonthsToYearMonth(`${match[1]}-${match[2]}`, monthsToAdd);
+  const [tY, tM] = targetYM.split('-').map(Number);
+  const maxDay = new Date(tY, tM, 0).getDate();
+  const day = Math.min(parseInt(match[3], 10) || 1, maxDay);
+  const ymd = `${targetYM}-${String(day).padStart(2, '0')}`;
+  return String(dateStr).includes('T') ? `${ymd}T12:00:00.000Z` : ymd;
+}
+
 const MONTH_NAMES_PT = [
   'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
   'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
 ];
 
+function isFullYearCompetency(val) {
+  return /^\d{4}-ALL$/i.test(String(val || '').trim());
+}
+
+function matchesCompetencyDate(dateStr, comp) {
+  const s = String(dateStr || '');
+  if (!s) return false;
+  if (isFullYearCompetency(comp)) {
+    return s.startsWith(`${comp.slice(0, 4)}-`);
+  }
+  return s.startsWith(comp);
+}
+
+function countInstallmentMonthsInCompetency(inst, comp) {
+  if (!inst || !inst.startMonth || !inst.endMonth) return 0;
+  if (isFullYearCompetency(comp)) {
+    const year = parseInt(comp.slice(0, 4), 10);
+    const [sY, sM] = inst.startMonth.split('-').map(Number);
+    const [eY, eM] = inst.endMonth.split('-').map(Number);
+    const startIdx = Math.max(year * 12 + 1, sY * 12 + sM);
+    const endIdx = Math.min(year * 12 + 12, eY * 12 + eM);
+    return Math.max(0, endIdx - startIdx + 1);
+  }
+  return (comp >= inst.startMonth && comp <= inst.endMonth) ? 1 : 0;
+}
+
 function formatYearMonthPT(yearMonthStr) {
   if (!yearMonthStr) return 'Indefinido';
+  if (isFullYearCompetency(yearMonthStr)) {
+    return `Ano Todo (${yearMonthStr.slice(0, 4)})`;
+  }
   const [y, m] = yearMonthStr.split('-').map(Number);
   const monthName = MONTH_NAMES_PT[m - 1] || '';
   return `${monthName} de ${y}`;
 }
 
 function getCurrentYearMonth(overrideYM) {
+  if (overrideYM && /^\d{4}-ALL$/i.test(String(overrideYM).trim())) {
+    return `${String(overrideYM).trim().slice(0, 4)}-ALL`;
+  }
   if (overrideYM && /^\d{4}-\d{2}$/.test(overrideYM)) return overrideYM;
   if (process.env.ACTIVE_COMPETENCY) return process.env.ACTIVE_COMPETENCY;
   return '2026-11';
@@ -85,6 +129,10 @@ function getResponsibleFromQuery(reqUrl) {
 async function calculateFinancials(customYM, filterResponsible) {
   const db = await dbAdapter.getData();
   const currentYM = getCurrentYearMonth(customYM);
+  const isYearMode = isFullYearCompetency(currentYM);
+  const yearStr = currentYM.slice(0, 4);
+  const refYM = isYearMode ? `${yearStr}-01` : currentYM;
+  const activeRealYM = getCurrentYearMonth();
 
   const selectedResps = normalizeResponsibleFilter(filterResponsible);
   const isFiltered = selectedResps.length > 0;
@@ -108,26 +156,33 @@ async function calculateFinancials(customYM, filterResponsible) {
 
   const cardsSummary = (db.cards || []).map(card => {
     const singleCardTxThisMonth = activeTransactions
-      .filter(tx => tx.cardId === card.id && tx.type === 'EXPENSE' && !tx.isInstallment && tx.date.startsWith(currentYM))
+      .filter(tx => tx.cardId === card.id && tx.type === 'EXPENSE' && !tx.isInstallment && matchesCompetencyDate(tx.date, currentYM))
       .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
 
-    const activeInstForCard = activeInstallments.filter(inst => inst.cardId === card.id && inst.endMonth >= currentYM);
+    const activeInstForCard = activeInstallments.filter(inst => inst.cardId === card.id && inst.endMonth >= (isYearMode ? activeRealYM : currentYM));
     
-    const instThisMonth = activeInstForCard
-      .filter(inst => currentYM >= inst.startMonth && currentYM <= inst.endMonth)
-      .reduce((sum, inst) => sum + (Number(inst.installmentAmount) || 0), 0);
+    const instThisMonth = activeInstallments
+      .filter(inst => inst.cardId === card.id)
+      .reduce((sum, inst) => sum + (countInstallmentMonthsInCompetency(inst, currentYM) * (Number(inst.installmentAmount) || 0)), 0);
 
     const currentInvoice = singleCardTxThisMonth + instThisMonth;
 
+    const debtRefYM = isYearMode ? activeRealYM : currentYM;
     const totalRemainingDebt = activeInstForCard.reduce((sum, inst) => {
-      const [curY, curM] = currentYM.split('-').map(Number);
+      const [curY, curM] = debtRefYM.split('-').map(Number);
       const [endY, endM] = inst.endMonth.split('-').map(Number);
       const diffMonths = (endY * 12 + endM) - (curY * 12 + curM) + 1;
       const remainingCount = Math.max(0, Math.min(inst.totalInstallments, diffMonths));
       return sum + (remainingCount * (Number(inst.installmentAmount) || 0));
     }, 0);
 
-    const limitUsed = Math.min(card.limitTotal, singleCardTxThisMonth + totalRemainingDebt);
+    const singleCardTxForLimit = isYearMode
+      ? activeTransactions
+          .filter(tx => tx.cardId === card.id && tx.type === 'EXPENSE' && !tx.isInstallment && tx.date.startsWith(activeRealYM))
+          .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0)
+      : singleCardTxThisMonth;
+
+    const limitUsed = Math.min(card.limitTotal, singleCardTxForLimit + totalRemainingDebt);
     const limitAvailable = Math.max(0, card.limitTotal - limitUsed);
     const usedPercentage = card.limitTotal > 0 ? Math.round((limitUsed / card.limitTotal) * 100) : 0;
 
@@ -144,16 +199,16 @@ async function calculateFinancials(customYM, filterResponsible) {
   });
 
   const projectionMonths = [];
-  let latestEndMonth = currentYM;
+  let latestEndMonth = refYM;
 
   for (let i = 0; i < 18; i++) {
-    const targetYM = addMonthsToYearMonth(currentYM, i);
+    const targetYM = addMonthsToYearMonth(refYM, i);
     const itemsInMonth = [];
     let monthTotal = 0;
 
-    if (i === 0) {
+    if (i === 0 || isYearMode) {
       const singlePurchasesTotal = activeTransactions
-        .filter(tx => tx.cardId && tx.type === 'EXPENSE' && !tx.isInstallment && tx.date.startsWith(currentYM))
+        .filter(tx => tx.cardId && tx.type === 'EXPENSE' && !tx.isInstallment && tx.date.startsWith(targetYM))
         .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
 
       if (singlePurchasesTotal > 0) {
@@ -201,7 +256,7 @@ async function calculateFinancials(customYM, filterResponsible) {
     });
   }
 
-  const [curY, curM] = currentYM.split('-').map(Number);
+  const [curY, curM] = refYM.split('-').map(Number);
   const [endY, endM] = latestEndMonth.split('-').map(Number);
   const monthsUntilFree = Math.max(0, (endY * 12 + endM) - (curY * 12 + curM) + 1);
 
@@ -210,12 +265,12 @@ async function calculateFinancials(customYM, filterResponsible) {
   const totalLimitUsed = cardsSummary.reduce((sum, c) => sum + c.limitUsed, 0);
   const totalLimitAvailable = Math.max(0, totalCardsLimit - totalLimitUsed);
 
-  const currentMonthTransactions = activeTransactions.filter(tx => tx.date.startsWith(currentYM));
+  const currentMonthTransactions = activeTransactions.filter(tx => matchesCompetencyDate(tx.date, currentYM));
   const currentMonthIncomeTxs = currentMonthTransactions
     .filter(tx => tx.type === 'INCOME')
     .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
   const currentMonthReceiveBills = (db.bills || [])
-    .filter(b => b.type === 'RECEIVE' && (!b.dueDate || b.dueDate.startsWith(currentYM)) && (!isFiltered || selectedResps.includes((b.responsible || '').toLowerCase())))
+    .filter(b => b.type === 'RECEIVE' && (!b.dueDate || matchesCompetencyDate(b.dueDate, currentYM)) && (!isFiltered || selectedResps.includes((b.responsible || '').toLowerCase())))
     .reduce((sum, b) => sum + (Number(b.amount) || 0), 0);
   const currentMonthIncome = currentMonthIncomeTxs + currentMonthReceiveBills;
   const currentMonthExpenses = currentMonthTransactions
@@ -236,19 +291,19 @@ async function calculateFinancials(customYM, filterResponsible) {
     };
   });
 
-  // Calculate stats for each individual responsible for current month
+  // Calculate stats for each individual responsible for current month or full year
   const responsibleStats = {};
   allResponsibles.forEach(r => {
-    const rTxs = (db.transactions || []).filter(tx => (tx.responsible || '').toLowerCase() === r.toLowerCase() && tx.date.startsWith(currentYM));
+    const rTxs = (db.transactions || []).filter(tx => (tx.responsible || '').toLowerCase() === r.toLowerCase() && matchesCompetencyDate(tx.date, currentYM));
     const rExpenses = rTxs.filter(tx => tx.type === 'EXPENSE' && !tx.isInstallment && (!tx.cardId || tx.paymentMethod !== 'CREDIT_CARD'))
       .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
     const rInvoices = (db.installments || [])
-      .filter(inst => (inst.responsible || '').toLowerCase() === r.toLowerCase() && currentYM >= inst.startMonth && currentYM <= inst.endMonth)
-      .reduce((sum, inst) => sum + (Number(inst.installmentAmount) || 0), 0);
+      .filter(inst => (inst.responsible || '').toLowerCase() === r.toLowerCase())
+      .reduce((sum, inst) => sum + (countInstallmentMonthsInCompetency(inst, currentYM) * (Number(inst.installmentAmount) || 0)), 0);
     const rIncomeTxs = rTxs.filter(tx => tx.type === 'INCOME')
       .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
     const rReceiveBills = (db.bills || [])
-      .filter(b => b.type === 'RECEIVE' && (!b.dueDate || b.dueDate.startsWith(currentYM)) && (b.responsible || '').toLowerCase() === r.toLowerCase())
+      .filter(b => b.type === 'RECEIVE' && (!b.dueDate || matchesCompetencyDate(b.dueDate, currentYM)) && (b.responsible || '').toLowerCase() === r.toLowerCase())
       .reduce((sum, b) => sum + (Number(b.amount) || 0), 0);
     const rIncome = rIncomeTxs + rReceiveBills;
     responsibleStats[r] = {
@@ -661,7 +716,7 @@ const server = http.createServer(async (req, res) => {
   const pathname = reqUrl.pathname;
 
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 
   if (req.method === 'OPTIONS') {
@@ -918,6 +973,118 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // 5.1 Installment Item Operations: /api/installments/:id
+  if (pathname.startsWith('/api/installments/')) {
+    const instId = decodeURIComponent(pathname.replace('/api/installments/', ''));
+    if (req.method === 'GET') {
+      const db = await dbAdapter.getData();
+      const inst = (db.installments || []).find(i => i.id === instId);
+      if (!inst) {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ success: false, error: 'Parcelamento não encontrado' }));
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ success: true, installment: inst }));
+    }
+    if (req.method === 'PUT' || req.method === 'PATCH') {
+      try {
+        const db = await dbAdapter.getData();
+        const existing = (db.installments || []).find(i => i.id === instId);
+        if (!existing) {
+          res.writeHead(404, { 'Content-Type': 'application/json' });
+          return res.end(JSON.stringify({ success: false, error: 'Parcelamento não encontrado' }));
+        }
+
+        const body = await parseBody(req);
+        const escapeRegex = s => String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+        const nextResponsible = (body.responsible !== undefined ? String(body.responsible).trim() : (existing.responsible || 'Marcos')) || 'Marcos';
+        let cleanDesc = body.description !== undefined ? String(body.description).trim() : String(existing.description || '').trim();
+        if (!cleanDesc) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          return res.end(JSON.stringify({ success: false, error: 'Descrição inválida' }));
+        }
+
+        // Remove trailing responsible tag matching old or new responsible to avoid duplication
+        const tagsToStrip = [existing.responsible, nextResponsible].filter(Boolean);
+        for (const tag of tagsToStrip) {
+          const rx = new RegExp(`\\s*\\(${escapeRegex(tag)}\\)\\s*$`, 'i');
+          cleanDesc = cleanDesc.replace(rx, '').trim();
+        }
+        const finalDesc = `${cleanDesc} (${nextResponsible})`;
+
+        const installmentAmount = body.installmentAmount !== undefined
+          ? parseFloat(body.installmentAmount)
+          : Number(existing.installmentAmount || 0);
+        if (isNaN(installmentAmount) || installmentAmount <= 0) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          return res.end(JSON.stringify({ success: false, error: 'Valor da parcela inválido' }));
+        }
+
+        const totalInstallments = body.totalInstallments !== undefined
+          ? parseInt(body.totalInstallments, 10)
+          : parseInt(existing.totalInstallments, 10);
+        if (isNaN(totalInstallments) || totalInstallments < 1) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          return res.end(JSON.stringify({ success: false, error: 'Quantidade de parcelas inválida' }));
+        }
+
+        const startMonth = body.startMonth !== undefined ? String(body.startMonth).trim() : existing.startMonth;
+        if (!/^\d{4}-\d{2}$/.test(startMonth || '')) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          return res.end(JSON.stringify({ success: false, error: 'Mês de início inválido (use AAAA-MM)' }));
+        }
+
+        const endMonth = addMonthsToYearMonth(startMonth, totalInstallments - 1);
+        const totalAmount = Number((installmentAmount * totalInstallments).toFixed(2));
+        const cardId = body.cardId !== undefined ? (body.cardId || null) : existing.cardId;
+        const category = body.category !== undefined
+          ? (String(body.category).trim() || 'Compras Parceladas')
+          : (existing.category || 'Compras Parceladas');
+
+        const updates = {
+          description: finalDesc,
+          responsible: nextResponsible,
+          cardId,
+          category,
+          installmentAmount,
+          totalInstallments,
+          totalAmount,
+          startMonth,
+          endMonth,
+          currentInstallment: Math.min(totalInstallments, Math.max(1, parseInt(existing.currentInstallment, 10) || 1))
+        };
+
+        const updated = await dbAdapter.updateInstallment(instId, updates);
+        const updatedFin = await calculateFinancials();
+        broadcastSSE('financial-updated', updatedFin);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ success: true, installment: updated }));
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ success: false, error: err.message }));
+      }
+    }
+    if (req.method === 'DELETE') {
+      try {
+        const db = await dbAdapter.getData();
+        const existing = (db.installments || []).find(i => i.id === instId);
+        if (!existing) {
+          res.writeHead(404, { 'Content-Type': 'application/json' });
+          return res.end(JSON.stringify({ success: false, error: 'Parcelamento não encontrado' }));
+        }
+        await dbAdapter.deleteInstallment(instId);
+        const updatedFin = await calculateFinancials();
+        broadcastSSE('financial-updated', updatedFin);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ success: true, message: 'Parcelamento removido com sucesso' }));
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ success: false, error: err.message }));
+      }
+    }
+  }
+
   // 6. Transactions API: /api/transactions
   if (pathname === '/api/transactions') {
     if (req.method === 'GET') {
@@ -1036,6 +1203,76 @@ const server = http.createServer(async (req, res) => {
           finalDesc = `${desc} (1/${installmentsCount})`;
         }
 
+        const isFixed = (Boolean(body.isFixed) || (body.category || '').toLowerCase().trim() === 'conta fixa') && !(isInstallment && installmentsCount > 1);
+        const fixedMonths = isFixed ? Math.min(120, Math.max(1, parseInt(body.fixedMonths, 10) || 12)) : 1;
+
+        if (isFixed) {
+          const baseUid = Date.now().toString(36);
+          const createdTxs = [];
+          const shouldUpdateBalance = body.updateBalance !== undefined ? Boolean(body.updateBalance) : true;
+          const txType = body.type === 'INCOME' ? 'INCOME' : 'EXPENSE';
+          const txCat = body.category || 'Conta Fixa';
+
+          for (let m = 0; m < fixedMonths; m++) {
+            const occDate = addMonthsToDateStr(txDate, m);
+            const occDue = body.dueDate ? addMonthsToDateStr(body.dueDate, m).slice(0, 10) : occDate.slice(0, 10);
+            const occId = m === 0 ? `tx-fixa-${baseUid}` : `tx-fixa-${baseUid}-m${m + 1}`;
+            const occPaid = m === 0 ? (body.isPaid !== undefined ? Boolean(body.isPaid) : true) : false;
+
+            const occTx = {
+              id: occId,
+              description: finalDesc,
+              type: txType,
+              amount: finalAmount,
+              category: txCat,
+              paymentMethod: body.paymentMethod || 'PIX',
+              cardId: cardId,
+              isInstallment: false,
+              installmentId: null,
+              date: occDate,
+              dueDate: occDue,
+              isPaid: occPaid,
+              responsible: resp,
+              account: accountName,
+              source: 'WEB'
+            };
+
+            await dbAdapter.addTransaction(occTx);
+            createdTxs.push(occTx);
+
+            if (txType === 'EXPENSE') {
+              await dbAdapter.addBill({
+                id: occId.replace(/^tx-/, 'bill-'),
+                description: finalDesc,
+                amount: finalAmount,
+                dueDate: occDue,
+                type: 'PAY',
+                isPaid: occPaid,
+                responsible: resp
+              });
+            }
+          }
+
+          if (shouldUpdateBalance) {
+            if (txType === 'INCOME') {
+              await dbAdapter.updateBalance(db.accountBalance + finalAmount);
+            } else if ((body.paymentMethod || 'PIX') !== 'CREDIT_CARD' && !cardId) {
+              await dbAdapter.updateBalance(Math.max(0, db.accountBalance - finalAmount));
+            }
+          }
+
+          const updatedFin = await calculateFinancials();
+          broadcastSSE('financial-updated', updatedFin);
+          res.writeHead(201, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({
+            success: true,
+            transaction: createdTxs[0],
+            transactions: createdTxs,
+            fixedMonthsCreated: createdTxs.length
+          }));
+          return;
+        }
+
         const newTx = {
           id: 'tx-' + Date.now().toString(36),
           description: finalDesc,
@@ -1115,6 +1352,9 @@ const server = http.createServer(async (req, res) => {
   if (pathname.startsWith('/api/transactions/') && req.method === 'DELETE') {
     const id = pathname.replace('/api/transactions/', '');
     await dbAdapter.deleteTransaction(id);
+    if (id.startsWith('tx-fixa-')) {
+      await dbAdapter.deleteBill(id.replace(/^tx-/, 'bill-'));
+    }
     const updatedFin = await calculateFinancials();
     broadcastSSE('financial-updated', updatedFin);
     res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -1327,6 +1567,340 @@ const server = http.createServer(async (req, res) => {
     } catch (err) {
       res.writeHead(500, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: err.message }));
+    }
+    return;
+  }
+
+  // =========================================================================
+  // INVESTMENTS API: /api/investments
+  // =========================================================================
+  if (pathname === '/api/investments' && req.method === 'GET') {
+    try {
+      const invData = await dbAdapter.getInvestmentsData();
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: true, ...invData }));
+    } catch (err) {
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: false, error: err.message }));
+    }
+    return;
+  }
+
+  if (pathname === '/api/investments/config' && req.method === 'POST') {
+    try {
+      const body = await parseBody(req);
+      const updated = await dbAdapter.updateInvestmentConfig(body);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: true, config: updated }));
+    } catch (err) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: false, error: err.message }));
+    }
+    return;
+  }
+
+  if (pathname === '/api/investments/assets' && req.method === 'POST') {
+    try {
+      const body = await parseBody(req);
+      const assetClass = body.assetClass === 'VARIABLE' ? 'VARIABLE' : 'FIXED';
+      const name = String(body.name || '').trim();
+      if (!name) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ success: false, error: 'Informe o nome do ativo' }));
+      }
+
+      const quantity = assetClass === 'VARIABLE' ? (parseFloat(body.quantity) || 0) : 0;
+      const averagePrice = assetClass === 'VARIABLE' ? (parseFloat(body.averagePrice) || 0) : 0;
+      const currentPrice = assetClass === 'VARIABLE'
+        ? (parseFloat(body.currentPrice) || averagePrice || 0)
+        : 0;
+
+      const investedAmount = assetClass === 'VARIABLE' && quantity > 0 && averagePrice > 0
+        ? Number((quantity * averagePrice).toFixed(2))
+        : Number((parseFloat(body.investedAmount) || 0).toFixed(2));
+
+      const currentValue = assetClass === 'VARIABLE' && quantity > 0 && currentPrice > 0
+        ? Number((quantity * currentPrice).toFixed(2))
+        : Number((parseFloat(body.currentValue) || investedAmount || 0).toFixed(2));
+
+      const newAsset = {
+        id: 'inv-' + Date.now().toString(36),
+        name,
+        ticker: String(body.ticker || '').trim().toUpperCase(),
+        assetClass,
+        subType: String(body.subType || (assetClass === 'FIXED' ? 'CDB / RDB' : 'Ações')).trim(),
+        institution: String(body.institution || '').trim(),
+        responsible: String(body.responsible || 'Marcos').trim(),
+        indexer: String(body.indexer || '').trim(),
+        liquidity: String(body.liquidity || '').trim(),
+        maturityDate: body.maturityDate || null,
+        quantity,
+        averagePrice,
+        currentPrice,
+        investedAmount,
+        currentValue,
+        dividendYield: parseFloat(body.dividendYield) || 0,
+        notes: String(body.notes || '').trim(),
+        createdAt: new Date().toISOString()
+      };
+
+      await dbAdapter.addInvestmentAsset(newAsset);
+
+      if (body.recordInitialContribution !== false && investedAmount > 0) {
+        const contribDate = body.date && /^\d{4}-\d{2}-\d{2}/.test(body.date)
+          ? body.date.slice(0, 10)
+          : new Date().toISOString().slice(0, 10);
+        await dbAdapter.addInvestmentContribution({
+          id: 'inv-c-' + Date.now().toString(36),
+          assetId: newAsset.id,
+          assetName: newAsset.ticker ? `${newAsset.ticker} • ${newAsset.name}` : newAsset.name,
+          assetClass: newAsset.assetClass,
+          operationType: 'CONTRIBUTION',
+          amount: investedAmount,
+          quantity,
+          unitPrice: averagePrice,
+          date: contribDate,
+          responsible: newAsset.responsible,
+          notes: 'Aporte inicial'
+        });
+      }
+
+      const updatedFin = await calculateFinancials();
+      broadcastSSE('financial-updated', updatedFin);
+      res.writeHead(201, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: true, asset: newAsset }));
+    } catch (err) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: false, error: err.message }));
+    }
+    return;
+  }
+
+  if (pathname.startsWith('/api/investments/assets/')) {
+    const assetId = decodeURIComponent(pathname.replace('/api/investments/assets/', ''));
+    if (req.method === 'PUT' || req.method === 'PATCH') {
+      try {
+        const invData = await dbAdapter.getInvestmentsData();
+        const existing = (invData.assets || []).find(a => a.id === assetId);
+        if (!existing) {
+          res.writeHead(404, { 'Content-Type': 'application/json' });
+          return res.end(JSON.stringify({ success: false, error: 'Ativo não encontrado' }));
+        }
+
+        const body = await parseBody(req);
+        const assetClass = body.assetClass !== undefined
+          ? (body.assetClass === 'VARIABLE' ? 'VARIABLE' : 'FIXED')
+          : existing.assetClass;
+
+        const updates = { assetClass };
+        if (body.name !== undefined) updates.name = String(body.name).trim();
+        if (body.ticker !== undefined) updates.ticker = String(body.ticker).trim().toUpperCase();
+        if (body.subType !== undefined) updates.subType = String(body.subType).trim();
+        if (body.institution !== undefined) updates.institution = String(body.institution).trim();
+        if (body.responsible !== undefined) updates.responsible = String(body.responsible).trim();
+        if (body.indexer !== undefined) updates.indexer = String(body.indexer).trim();
+        if (body.liquidity !== undefined) updates.liquidity = String(body.liquidity).trim();
+        if (body.maturityDate !== undefined) updates.maturityDate = body.maturityDate || null;
+        if (body.dividendYield !== undefined) updates.dividendYield = parseFloat(body.dividendYield) || 0;
+        if (body.notes !== undefined) updates.notes = String(body.notes).trim();
+
+        if (assetClass === 'VARIABLE') {
+          const qty = body.quantity !== undefined ? (parseFloat(body.quantity) || 0) : Number(existing.quantity || 0);
+          const avg = body.averagePrice !== undefined ? (parseFloat(body.averagePrice) || 0) : Number(existing.averagePrice || 0);
+          const cur = body.currentPrice !== undefined ? (parseFloat(body.currentPrice) || 0) : Number(existing.currentPrice || avg || 0);
+          updates.quantity = qty;
+          updates.averagePrice = avg;
+          updates.currentPrice = cur;
+          updates.investedAmount = qty > 0 && avg > 0
+            ? Number((qty * avg).toFixed(2))
+            : (body.investedAmount !== undefined ? Number((parseFloat(body.investedAmount) || 0).toFixed(2)) : Number(existing.investedAmount || 0));
+          updates.currentValue = qty > 0 && cur > 0
+            ? Number((qty * cur).toFixed(2))
+            : (body.currentValue !== undefined ? Number((parseFloat(body.currentValue) || 0).toFixed(2)) : Number(existing.currentValue || 0));
+        } else {
+          if (body.investedAmount !== undefined) updates.investedAmount = Number((parseFloat(body.investedAmount) || 0).toFixed(2));
+          if (body.currentValue !== undefined) updates.currentValue = Number((parseFloat(body.currentValue) || 0).toFixed(2));
+        }
+
+        const updated = await dbAdapter.updateInvestmentAsset(assetId, updates);
+        const updatedFin = await calculateFinancials();
+        broadcastSSE('financial-updated', updatedFin);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true, asset: updated }));
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, error: err.message }));
+      }
+      return;
+    }
+
+    if (req.method === 'DELETE') {
+      try {
+        await dbAdapter.deleteInvestmentAsset(assetId);
+        const updatedFin = await calculateFinancials();
+        broadcastSSE('financial-updated', updatedFin);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true, message: 'Ativo removido' }));
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, error: err.message }));
+      }
+      return;
+    }
+  }
+
+  if (pathname === '/api/investments/contributions' && req.method === 'POST') {
+    try {
+      const body = await parseBody(req);
+      const invData = await dbAdapter.getInvestmentsData();
+      const asset = (invData.assets || []).find(a => a.id === body.assetId);
+      if (!asset) {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ success: false, error: 'Selecione um ativo válido' }));
+      }
+
+      const operationType = ['CONTRIBUTION', 'YIELD', 'REDEMPTION'].includes(body.operationType)
+        ? body.operationType
+        : 'CONTRIBUTION';
+
+      const quantity = asset.assetClass === 'VARIABLE' ? (parseFloat(body.quantity) || 0) : 0;
+      const unitPrice = asset.assetClass === 'VARIABLE' ? (parseFloat(body.unitPrice) || 0) : 0;
+      let amount = parseFloat(body.amount) || 0;
+      if (amount <= 0 && quantity > 0 && unitPrice > 0) {
+        amount = Number((quantity * unitPrice).toFixed(2));
+      }
+      if (amount <= 0) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ success: false, error: 'Informe um valor maior que zero' }));
+      }
+
+      const contribDate = body.date && /^\d{4}-\d{2}-\d{2}/.test(body.date)
+        ? body.date.slice(0, 10)
+        : new Date().toISOString().slice(0, 10);
+
+      const contrib = {
+        id: 'inv-c-' + Date.now().toString(36),
+        assetId: asset.id,
+        assetName: asset.ticker ? `${asset.ticker} • ${asset.name}` : asset.name,
+        assetClass: asset.assetClass,
+        operationType,
+        amount: Number(amount.toFixed(2)),
+        quantity,
+        unitPrice,
+        date: contribDate,
+        responsible: String(body.responsible || asset.responsible || 'Marcos').trim(),
+        notes: String(body.notes || '').trim()
+      };
+
+      await dbAdapter.addInvestmentContribution(contrib);
+
+      // Recalculate asset position
+      const nextUpdates = {};
+      if (operationType === 'CONTRIBUTION') {
+        if (asset.assetClass === 'VARIABLE' && quantity > 0) {
+          const prevQty = Number(asset.quantity || 0);
+          const prevInv = Number(asset.investedAmount || 0);
+          const newQty = Number((prevQty + quantity).toFixed(6));
+          const newInv = Number((prevInv + amount).toFixed(2));
+          const newAvg = newQty > 0 ? Number((newInv / newQty).toFixed(4)) : 0;
+          const newCurPrice = unitPrice > 0 ? unitPrice : Number(asset.currentPrice || newAvg);
+          nextUpdates.quantity = newQty;
+          nextUpdates.averagePrice = newAvg;
+          nextUpdates.currentPrice = newCurPrice;
+          nextUpdates.investedAmount = newInv;
+          nextUpdates.currentValue = Number((newQty * newCurPrice).toFixed(2));
+        } else {
+          nextUpdates.investedAmount = Number((Number(asset.investedAmount || 0) + amount).toFixed(2));
+          nextUpdates.currentValue = Number((Number(asset.currentValue || 0) + amount).toFixed(2));
+        }
+      } else if (operationType === 'YIELD') {
+        // Yield/Dividend increases currentValue if reinvested (default true for RF, optional for RV)
+        if (body.reinvest !== false) {
+          nextUpdates.currentValue = Number((Number(asset.currentValue || 0) + amount).toFixed(2));
+        }
+      } else if (operationType === 'REDEMPTION') {
+        if (asset.assetClass === 'VARIABLE' && quantity > 0) {
+          const prevQty = Number(asset.quantity || 0);
+          const newQty = Math.max(0, Number((prevQty - quantity).toFixed(6)));
+          const avg = Number(asset.averagePrice || 0);
+          const curPrice = unitPrice > 0 ? unitPrice : Number(asset.currentPrice || avg);
+          nextUpdates.quantity = newQty;
+          nextUpdates.currentPrice = curPrice;
+          nextUpdates.investedAmount = Number((newQty * avg).toFixed(2));
+          nextUpdates.currentValue = Number((newQty * curPrice).toFixed(2));
+        } else {
+          const prevCur = Number(asset.currentValue || 0);
+          const prevInv = Number(asset.investedAmount || 0);
+          const ratio = prevCur > 0 ? Math.min(1, amount / prevCur) : 1;
+          nextUpdates.currentValue = Math.max(0, Number((prevCur - amount).toFixed(2)));
+          nextUpdates.investedAmount = Math.max(0, Number((prevInv * (1 - ratio)).toFixed(2)));
+        }
+      }
+
+      if (Object.keys(nextUpdates).length > 0) {
+        await dbAdapter.updateInvestmentAsset(asset.id, nextUpdates);
+      }
+
+      if (body.syncAccountBalance) {
+        const db = await dbAdapter.getData();
+        if (operationType === 'CONTRIBUTION') {
+          await dbAdapter.updateBalance(Math.max(0, Number(db.accountBalance || 0) - amount));
+        } else if (operationType === 'REDEMPTION' || (operationType === 'YIELD' && body.reinvest === false)) {
+          await dbAdapter.updateBalance(Number(db.accountBalance || 0) + amount);
+        }
+      }
+
+      const updatedFin = await calculateFinancials();
+      broadcastSSE('financial-updated', updatedFin);
+      res.writeHead(201, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: true, contribution: contrib }));
+    } catch (err) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: false, error: err.message }));
+    }
+    return;
+  }
+
+  if (pathname.startsWith('/api/investments/contributions/') && req.method === 'DELETE') {
+    try {
+      const contribId = decodeURIComponent(pathname.replace('/api/investments/contributions/', ''));
+      const removed = await dbAdapter.deleteInvestmentContribution(contribId);
+      if (removed && removed.assetId) {
+        const invData = await dbAdapter.getInvestmentsData();
+        const asset = (invData.assets || []).find(a => a.id === removed.assetId);
+        if (asset) {
+          const amt = Number(removed.amount || 0);
+          const qty = Number(removed.quantity || 0);
+          const rev = {};
+          if (removed.operationType === 'CONTRIBUTION') {
+            if (asset.assetClass === 'VARIABLE' && qty > 0) {
+              const newQty = Math.max(0, Number((Number(asset.quantity || 0) - qty).toFixed(6)));
+              const newInv = Math.max(0, Number((Number(asset.investedAmount || 0) - amt).toFixed(2)));
+              rev.quantity = newQty;
+              rev.investedAmount = newInv;
+              rev.averagePrice = newQty > 0 ? Number((newInv / newQty).toFixed(4)) : 0;
+              rev.currentValue = Number((newQty * Number(asset.currentPrice || rev.averagePrice)).toFixed(2));
+            } else {
+              rev.investedAmount = Math.max(0, Number((Number(asset.investedAmount || 0) - amt).toFixed(2)));
+              rev.currentValue = Math.max(0, Number((Number(asset.currentValue || 0) - amt).toFixed(2)));
+            }
+          } else if (removed.operationType === 'YIELD') {
+            rev.currentValue = Math.max(0, Number((Number(asset.currentValue || 0) - amt).toFixed(2)));
+          } else if (removed.operationType === 'REDEMPTION') {
+            rev.currentValue = Number((Number(asset.currentValue || 0) + amt).toFixed(2));
+          }
+          if (Object.keys(rev).length > 0) {
+            await dbAdapter.updateInvestmentAsset(asset.id, rev);
+          }
+        }
+      }
+      const updatedFin = await calculateFinancials();
+      broadcastSSE('financial-updated', updatedFin);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: true, message: 'Movimentação removida' }));
+    } catch (err) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: false, error: err.message }));
     }
     return;
   }

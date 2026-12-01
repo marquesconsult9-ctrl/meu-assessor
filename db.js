@@ -46,7 +46,14 @@ let localDb = {
   chatHistory: [],
   budgets: [],
   goals: [],
-  bills: []
+  bills: [],
+  investments: [],
+  investmentContributions: [],
+  investmentConfig: {
+    monthlyGoal: 1500,
+    targetFixedPct: 60,
+    targetVariablePct: 40
+  }
 };
 
 function readLocalDb() {
@@ -57,6 +64,11 @@ function readLocalDb() {
       if (!localDb.budgets) localDb.budgets = [];
       if (!localDb.goals) localDb.goals = [];
       if (!localDb.bills) localDb.bills = [];
+      if (!localDb.investments) localDb.investments = [];
+      if (!localDb.investmentContributions) localDb.investmentContributions = [];
+      if (!localDb.investmentConfig) {
+        localDb.investmentConfig = { monthlyGoal: 1500, targetFixedPct: 60, targetVariablePct: 40 };
+      }
     } catch (e) {
       console.error('Error reading local database:', e);
     }
@@ -371,6 +383,105 @@ async function addInstallment(inst) {
   writeLocalDb();
 }
 
+async function updateInstallment(id, updates) {
+  const existingLocal = localDb.installments.find(i => i.id === id);
+  const merged = { ...(existingLocal || {}), ...updates, id };
+  if (merged.responsible) {
+    merged.responsible = String(merged.responsible).trim();
+  } else {
+    merged.responsible = extractResponsibleFromItem(merged);
+  }
+
+  if (supabase) {
+    try {
+      const payload = {};
+      if (updates.cardId !== undefined) payload.card_id = updates.cardId || null;
+      if (updates.description !== undefined) payload.description = updates.description;
+      if (updates.category !== undefined) payload.category = updates.category;
+      if (updates.totalAmount !== undefined) payload.total_amount = Number(updates.totalAmount);
+      if (updates.installmentAmount !== undefined) payload.installment_amount = Number(updates.installmentAmount);
+      if (updates.totalInstallments !== undefined) payload.total_installments = parseInt(updates.totalInstallments, 10);
+      if (updates.currentInstallment !== undefined) payload.current_installment = parseInt(updates.currentInstallment, 10);
+      if (updates.startMonth !== undefined) payload.start_month = updates.startMonth;
+      if (updates.endMonth !== undefined) payload.end_month = updates.endMonth;
+
+      const { error } = await supabase.from('installments').update(payload).eq('id', id);
+      if (error) console.error('Supabase update installment error:', error);
+    } catch (e) {
+      console.error('Supabase update installment exception:', e);
+    }
+  }
+
+  const idx = localDb.installments.findIndex(i => i.id === id);
+  if (idx >= 0) {
+    localDb.installments[idx] = merged;
+  } else if (existingLocal) {
+    localDb.installments.push(merged);
+  }
+
+  // Sync linked transactions (e.g., initial installment) so amounts, card, category and description stay consistent
+  const cardObj = (localDb.cards || []).find(c => c.id === merged.cardId);
+  const linkedAccount = cardObj ? cardObj.name : merged.responsible;
+
+  const buildSyncedTxDesc = (oldDesc, txDate) => {
+    let instNum = null;
+    const oldNumMatch = (oldDesc || '').match(/\((?:Parc\.\s*)?(\d+)\s*\/\s*\d+/i);
+    if (oldNumMatch) {
+      instNum = parseInt(oldNumMatch[1], 10);
+    } else if (txDate && merged.startMonth && /^\d{4}-\d{2}/.test(txDate)) {
+      const [sY, sM] = merged.startMonth.split('-').map(Number);
+      const [tY, tM] = txDate.slice(0, 7).split('-').map(Number);
+      instNum = (tY * 12 + tM) - (sY * 12 + sM) + 1;
+    }
+    if (!instNum || instNum < 1) instNum = 1;
+    if (merged.totalInstallments && instNum > merged.totalInstallments) instNum = merged.totalInstallments;
+    return `${merged.description} (${instNum}/${merged.totalInstallments || 1})`;
+  };
+
+  if (supabase) {
+    try {
+      const { data: linkedTxs } = await supabase
+        .from('transactions')
+        .select('id, description, date')
+        .eq('installment_id', id);
+
+      if (Array.isArray(linkedTxs) && linkedTxs.length > 0) {
+        for (const ltx of linkedTxs) {
+          const txPayload = {};
+          if (updates.installmentAmount !== undefined) txPayload.amount = Number(merged.installmentAmount);
+          if (updates.cardId !== undefined) txPayload.card_id = merged.cardId || null;
+          if (updates.category !== undefined) txPayload.category = merged.category;
+          if (updates.description !== undefined || updates.totalInstallments !== undefined || updates.startMonth !== undefined) {
+            txPayload.description = buildSyncedTxDesc(ltx.description, ltx.date);
+          }
+          if (Object.keys(txPayload).length > 0) {
+            await supabase.from('transactions').update(txPayload).eq('id', ltx.id);
+          }
+        }
+      }
+    } catch (e) {
+      console.error('Supabase sync linked installment transactions error:', e);
+    }
+  }
+
+  localDb.transactions = (localDb.transactions || []).map(tx => {
+    if (tx.installmentId !== id) return tx;
+    const updatedTx = { ...tx };
+    if (updates.installmentAmount !== undefined) updatedTx.amount = Number(merged.installmentAmount);
+    if (updates.cardId !== undefined) updatedTx.cardId = merged.cardId || null;
+    if (updates.category !== undefined) updatedTx.category = merged.category;
+    if (merged.responsible) updatedTx.responsible = merged.responsible;
+    if (linkedAccount) updatedTx.account = linkedAccount;
+    if (updates.description !== undefined || updates.totalInstallments !== undefined || updates.startMonth !== undefined) {
+      updatedTx.description = buildSyncedTxDesc(tx.description, tx.date);
+    }
+    return updatedTx;
+  });
+
+  writeLocalDb();
+  return merged;
+}
+
 async function deleteInstallment(id) {
   if (supabase) {
     try {
@@ -379,6 +490,7 @@ async function deleteInstallment(id) {
       console.error('Supabase delete installment error:', e);
     }
   }
+  localDb.transactions = (localDb.transactions || []).filter(t => t.installmentId !== id);
   localDb.installments = localDb.installments.filter(i => i.id !== id);
   writeLocalDb();
 }
@@ -647,6 +759,232 @@ async function deleteBill(id) {
 }
 
 // ============================================================================
+// INVESTMENTS (RENDA FIXA & RENDA VARIÁVEL + APORTES MENSAIS)
+// ============================================================================
+async function syncInvestmentsBalanceTotal() {
+  const totalCurrent = (localDb.investments || []).reduce((sum, a) => sum + Number(a.currentValue || 0), 0);
+  const rounded = Number(totalCurrent.toFixed(2));
+  localDb.investmentsBalance = rounded;
+  writeLocalDb();
+  if (supabase) {
+    try {
+      await supabase
+        .from('financial_settings')
+        .upsert({ id: 'main', investments_balance: rounded, updated_at: new Date().toISOString() });
+    } catch (e) {
+      console.error('Supabase sync investments_balance error:', e);
+    }
+  }
+  return rounded;
+}
+
+async function getInvestmentsData() {
+  let assets = localDb.investments || [];
+  let contributions = localDb.investmentContributions || [];
+
+  if (supabase) {
+    try {
+      const [assetsRes, contribRes] = await Promise.all([
+        supabase.from('investments').select('*').order('created_at', { ascending: false }),
+        supabase.from('investment_contributions').select('*').order('date', { ascending: false })
+      ]);
+
+      if (!assetsRes.error && Array.isArray(assetsRes.data)) {
+        assets = assetsRes.data.map(a => ({
+          id: a.id,
+          name: a.name,
+          ticker: a.ticker || '',
+          assetClass: a.asset_class || 'FIXED',
+          subType: a.sub_type || 'CDB / RDB',
+          institution: a.institution || '',
+          responsible: a.responsible || 'Marcos',
+          indexer: a.indexer || '',
+          liquidity: a.liquidity || '',
+          maturityDate: a.maturity_date || null,
+          quantity: Number(a.quantity || 0),
+          averagePrice: Number(a.average_price || 0),
+          currentPrice: Number(a.current_price || 0),
+          investedAmount: Number(a.invested_amount || 0),
+          currentValue: Number(a.current_value || 0),
+          dividendYield: Number(a.dividend_yield || 0),
+          notes: a.notes || '',
+          createdAt: a.created_at
+        }));
+        localDb.investments = assets;
+      }
+
+      if (!contribRes.error && Array.isArray(contribRes.data)) {
+        contributions = contribRes.data.map(c => ({
+          id: c.id,
+          assetId: c.asset_id,
+          assetName: c.asset_name || '',
+          assetClass: c.asset_class || 'FIXED',
+          operationType: c.operation_type || 'CONTRIBUTION',
+          amount: Number(c.amount || 0),
+          quantity: Number(c.quantity || 0),
+          unitPrice: Number(c.unit_price || 0),
+          date: c.date,
+          responsible: c.responsible || 'Marcos',
+          notes: c.notes || ''
+        }));
+        localDb.investmentContributions = contributions;
+      }
+    } catch (e) {
+      // Fallback transparently to localDb if Supabase tables don't exist yet
+    }
+  }
+
+  const config = localDb.investmentConfig || {
+    monthlyGoal: 1500,
+    targetFixedPct: 60,
+    targetVariablePct: 40
+  };
+
+  return {
+    assets,
+    contributions,
+    config
+  };
+}
+
+async function addInvestmentAsset(asset) {
+  if (!localDb.investments) localDb.investments = [];
+  const idx = localDb.investments.findIndex(a => a.id === asset.id);
+  if (idx >= 0) localDb.investments[idx] = asset;
+  else localDb.investments.unshift(asset);
+  writeLocalDb();
+
+  if (supabase) {
+    try {
+      await supabase.from('investments').upsert({
+        id: asset.id,
+        name: asset.name,
+        ticker: asset.ticker || '',
+        asset_class: asset.assetClass,
+        sub_type: asset.subType,
+        institution: asset.institution || '',
+        responsible: asset.responsible || 'Marcos',
+        indexer: asset.indexer || '',
+        liquidity: asset.liquidity || '',
+        maturity_date: asset.maturityDate || null,
+        quantity: Number(asset.quantity || 0),
+        average_price: Number(asset.averagePrice || 0),
+        current_price: Number(asset.currentPrice || 0),
+        invested_amount: Number(asset.investedAmount || 0),
+        current_value: Number(asset.currentValue || 0),
+        dividend_yield: Number(asset.dividendYield || 0),
+        notes: asset.notes || ''
+      });
+    } catch (e) {}
+  }
+
+  await syncInvestmentsBalanceTotal();
+  return asset;
+}
+
+async function updateInvestmentAsset(id, updates) {
+  if (!localDb.investments) localDb.investments = [];
+  const idx = localDb.investments.findIndex(a => a.id === id);
+  const existing = idx >= 0 ? localDb.investments[idx] : null;
+  const merged = { ...(existing || {}), ...updates, id };
+  if (idx >= 0) localDb.investments[idx] = merged;
+  else localDb.investments.unshift(merged);
+  writeLocalDb();
+
+  if (supabase) {
+    try {
+      const payload = {};
+      if (updates.name !== undefined) payload.name = updates.name;
+      if (updates.ticker !== undefined) payload.ticker = updates.ticker;
+      if (updates.assetClass !== undefined) payload.asset_class = updates.assetClass;
+      if (updates.subType !== undefined) payload.sub_type = updates.subType;
+      if (updates.institution !== undefined) payload.institution = updates.institution;
+      if (updates.responsible !== undefined) payload.responsible = updates.responsible;
+      if (updates.indexer !== undefined) payload.indexer = updates.indexer;
+      if (updates.liquidity !== undefined) payload.liquidity = updates.liquidity;
+      if (updates.maturityDate !== undefined) payload.maturity_date = updates.maturityDate || null;
+      if (updates.quantity !== undefined) payload.quantity = Number(updates.quantity);
+      if (updates.averagePrice !== undefined) payload.average_price = Number(updates.averagePrice);
+      if (updates.currentPrice !== undefined) payload.current_price = Number(updates.currentPrice);
+      if (updates.investedAmount !== undefined) payload.invested_amount = Number(updates.investedAmount);
+      if (updates.currentValue !== undefined) payload.current_value = Number(updates.currentValue);
+      if (updates.dividendYield !== undefined) payload.dividend_yield = Number(updates.dividendYield);
+      if (updates.notes !== undefined) payload.notes = updates.notes;
+      await supabase.from('investments').update(payload).eq('id', id);
+    } catch (e) {}
+  }
+
+  await syncInvestmentsBalanceTotal();
+  return merged;
+}
+
+async function deleteInvestmentAsset(id) {
+  if (supabase) {
+    try {
+      await supabase.from('investment_contributions').delete().eq('asset_id', id);
+      await supabase.from('investments').delete().eq('id', id);
+    } catch (e) {}
+  }
+  localDb.investmentContributions = (localDb.investmentContributions || []).filter(c => c.assetId !== id);
+  localDb.investments = (localDb.investments || []).filter(a => a.id !== id);
+  writeLocalDb();
+  await syncInvestmentsBalanceTotal();
+}
+
+async function addInvestmentContribution(contrib) {
+  if (!localDb.investmentContributions) localDb.investmentContributions = [];
+  localDb.investmentContributions.unshift(contrib);
+  writeLocalDb();
+
+  if (supabase) {
+    try {
+      await supabase.from('investment_contributions').upsert({
+        id: contrib.id,
+        asset_id: contrib.assetId,
+        asset_name: contrib.assetName || '',
+        asset_class: contrib.assetClass || 'FIXED',
+        operation_type: contrib.operationType || 'CONTRIBUTION',
+        amount: Number(contrib.amount || 0),
+        quantity: Number(contrib.quantity || 0),
+        unit_price: Number(contrib.unitPrice || 0),
+        date: contrib.date,
+        responsible: contrib.responsible || 'Marcos',
+        notes: contrib.notes || ''
+      });
+    } catch (e) {}
+  }
+
+  return contrib;
+}
+
+async function deleteInvestmentContribution(id) {
+  const existing = (localDb.investmentContributions || []).find(c => c.id === id);
+  if (supabase) {
+    try {
+      await supabase.from('investment_contributions').delete().eq('id', id);
+    } catch (e) {}
+  }
+  localDb.investmentContributions = (localDb.investmentContributions || []).filter(c => c.id !== id);
+  writeLocalDb();
+  return existing || null;
+}
+
+async function updateInvestmentConfig(cfg) {
+  const prev = localDb.investmentConfig || { monthlyGoal: 1500, targetFixedPct: 60, targetVariablePct: 40 };
+  const targetFixedPct = cfg.targetFixedPct !== undefined
+    ? Math.min(100, Math.max(0, Math.round(Number(cfg.targetFixedPct))))
+    : prev.targetFixedPct;
+  const updated = {
+    monthlyGoal: cfg.monthlyGoal !== undefined ? Math.max(0, Number(cfg.monthlyGoal) || 0) : prev.monthlyGoal,
+    targetFixedPct,
+    targetVariablePct: 100 - targetFixedPct
+  };
+  localDb.investmentConfig = updated;
+  writeLocalDb();
+  return updated;
+}
+
+// ============================================================================
 // AUTHENTICATION & ACCESS SECURITY
 // ============================================================================
 async function getAuthConfig() {
@@ -802,6 +1140,7 @@ module.exports = {
   updateTransaction,
   deleteTransaction,
   addInstallment,
+  updateInstallment,
   deleteInstallment,
   addCard,
   updateCard,
@@ -817,6 +1156,13 @@ module.exports = {
   payAllBills,
   receiveAllBills,
   deleteBill,
+  getInvestmentsData,
+  addInvestmentAsset,
+  updateInvestmentAsset,
+  deleteInvestmentAsset,
+  addInvestmentContribution,
+  deleteInvestmentContribution,
+  updateInvestmentConfig,
   verifyAuth,
   changePassword,
   getUserProfile,

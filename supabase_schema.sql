@@ -109,6 +109,44 @@ CREATE TABLE IF NOT EXISTS bills (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- 9. Tabela de Ativos de Investimentos (Renda Fixa & Renda Variável)
+CREATE TABLE IF NOT EXISTS investments (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  ticker TEXT DEFAULT '',
+  asset_class TEXT NOT NULL CHECK (asset_class IN ('FIXED', 'VARIABLE')),
+  sub_type TEXT NOT NULL DEFAULT 'CDB / RDB',
+  institution TEXT DEFAULT '',
+  responsible TEXT DEFAULT 'Marcos',
+  indexer TEXT DEFAULT '',
+  liquidity TEXT DEFAULT '',
+  maturity_date DATE,
+  quantity NUMERIC(14, 6) DEFAULT 0,
+  average_price NUMERIC(12, 4) DEFAULT 0,
+  current_price NUMERIC(12, 4) DEFAULT 0,
+  invested_amount NUMERIC(12, 2) NOT NULL DEFAULT 0,
+  current_value NUMERIC(12, 2) NOT NULL DEFAULT 0,
+  dividend_yield NUMERIC(8, 2) DEFAULT 0,
+  notes TEXT DEFAULT '',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 10. Tabela de Aportes Mensais, Rendimentos e Resgates de Investimentos
+CREATE TABLE IF NOT EXISTS investment_contributions (
+  id TEXT PRIMARY KEY,
+  asset_id TEXT REFERENCES investments(id) ON DELETE CASCADE,
+  asset_name TEXT NOT NULL DEFAULT '',
+  asset_class TEXT NOT NULL CHECK (asset_class IN ('FIXED', 'VARIABLE')),
+  operation_type TEXT NOT NULL CHECK (operation_type IN ('CONTRIBUTION', 'YIELD', 'REDEMPTION')),
+  amount NUMERIC(12, 2) NOT NULL,
+  quantity NUMERIC(14, 6) DEFAULT 0,
+  unit_price NUMERIC(12, 4) DEFAULT 0,
+  date DATE NOT NULL,
+  responsible TEXT DEFAULT 'Marcos',
+  notes TEXT DEFAULT '',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 -- Inserir dados padrão se as tabelas estiverem vazias
 INSERT INTO cards (id, name, brand, last4, color, limit_total, closing_day, due_day)
 VALUES 
@@ -156,6 +194,8 @@ ALTER TABLE chat_history ENABLE ROW LEVEL SECURITY;
 ALTER TABLE budgets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE goals ENABLE ROW LEVEL SECURITY;
 ALTER TABLE bills ENABLE ROW LEVEL SECURITY;
+ALTER TABLE investments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE investment_contributions ENABLE ROW LEVEL SECURITY;
 
 -- Políticas de acesso (com DROP IF EXISTS para permitir executar várias vezes sem erro)
 DROP POLICY IF EXISTS "Acesso público completo settings" ON financial_settings;
@@ -181,4 +221,10 @@ CREATE POLICY "Acesso público completo goals" ON goals FOR ALL USING (true) WIT
 
 DROP POLICY IF EXISTS "Acesso público completo bills" ON bills;
 CREATE POLICY "Acesso público completo bills" ON bills FOR ALL USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Acesso público completo investments" ON investments;
+CREATE POLICY "Acesso público completo investments" ON investments FOR ALL USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Acesso público completo investment_contributions" ON investment_contributions;
+CREATE POLICY "Acesso público completo investment_contributions" ON investment_contributions FOR ALL USING (true) WITH CHECK (true);
 
