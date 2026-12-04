@@ -95,7 +95,8 @@ function getCurrentYearMonth(overrideYM) {
   }
   if (overrideYM && /^\d{4}-\d{2}$/.test(overrideYM)) return overrideYM;
   if (process.env.ACTIVE_COMPETENCY) return process.env.ACTIVE_COMPETENCY;
-  return '2026-11';
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 }
 
 function normalizeResponsibleFilter(filter) {
@@ -138,9 +139,13 @@ async function calculateFinancials(customYM, filterResponsible) {
   const isFiltered = selectedResps.length > 0;
 
   // Extract all unique responsibles across transactions and installments
+  const isValidResp = (r) => {
+    const s = String(r || '').trim();
+    return Boolean(s) && !/^\d+\/\d+$/.test(s);
+  };
   const responsiblesSet = new Set();
-  (db.transactions || []).forEach(t => { if (t.responsible) responsiblesSet.add(t.responsible); });
-  (db.installments || []).forEach(i => { if (i.responsible) responsiblesSet.add(i.responsible); });
+  (db.transactions || []).forEach(t => { if (isValidResp(t.responsible)) responsiblesSet.add(t.responsible.trim()); });
+  (db.installments || []).forEach(i => { if (isValidResp(i.responsible)) responsiblesSet.add(i.responsible.trim()); });
   const allResponsibles = Array.from(responsiblesSet).filter(Boolean).sort();
 
   // Filter transactions and installments if specific responsible(s) are chosen
